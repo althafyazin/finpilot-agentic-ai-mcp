@@ -3,6 +3,7 @@ const { HumanMessage, SystemMessage, AIMessage, ToolMessage } = require('@langch
 const config = require('../config/env');
 const AppError = require('../utils/AppError');
 const { createToolsForUser } = require('./aiTools');
+const { createFinanceAgentGraph } = require('../agent/financeGraph');
 
 /**
  * AI Service — Core LLM integration for FinanceFlow.
@@ -128,13 +129,7 @@ class AIService {
 
     const model = this._getModel();
     const tools = createToolsForUser(userId);
-    const modelWithTools = model.bindTools(tools);
-
-    // Build a lookup map for tool execution
-    const toolMap = {};
-    for (const t of tools) {
-      toolMap[t.name] = t;
-    }
+    const graph = createFinanceAgentGraph(model, tools);
 
     // Build the initial message chain
     const currentDate = new Date().toLocaleDateString('en-US', {
@@ -144,113 +139,53 @@ class AIService {
       day: 'numeric',
     });
 
-    const messages = [
+    const initialMessages = [
       new SystemMessage(`${SYSTEM_PROMPT}\n\nCurrent date: ${currentDate}`),
       new HumanMessage(userMessage),
     ];
 
-    const toolsUsed = [];
-    const executedCallSignatures = new Set();
-    const executedCallResults = new Map();
+    try {
+      const finalState = await graph.invoke({
+        messages: initialMessages,
+        userId,
+      });
 
-    // ─── Agent Loop ───────────────────────────────────────────────────
-    for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
-      let response;
-      try {
-        response = await modelWithTools.invoke(messages);
-      } catch (error) {
-        console.error('[AI Service] LLM invocation failed:', error.message);
+      // Find the final AIMessage in the graph state
+      const aiMessages = (finalState.messages || []).filter(
+        (m) => m instanceof AIMessage || m._getType?.() === 'ai'
+      );
+      const lastAiMessage = aiMessages[aiMessages.length - 1];
 
-        if (error.message?.includes('API key')) {
-          throw new AppError('AI service authentication failed. Check your API key configuration.', 503);
+      // Extract unique tools invoked across the graph run
+      const toolsUsed = [];
+      for (const msg of finalState.messages || []) {
+        if (msg.tool_calls) {
+          for (const tc of msg.tool_calls) {
+            toolsUsed.push(tc.name);
+          }
         }
-        if (error.message?.includes('quota') || error.message?.includes('rate')) {
-          throw new AppError('AI service rate limit reached. Please try again in a moment.', 429);
-        }
-
-        throw new AppError('AI service encountered an error. Please try again.', 502);
       }
 
-      messages.push(response);
-
-      // Check if the model wants to call tools
-      if (response.tool_calls && response.tool_calls.length > 0) {
-        // Execute each tool call
-        for (const toolCall of response.tool_calls) {
-          const toolName = toolCall.name;
-          const toolArgs = toolCall.args;
-          const callSignature = `${toolName}:${JSON.stringify(toolArgs)}`;
-
-          // Check for duplicate identical tool call in the same interaction turn
-          if (executedCallSignatures.has(callSignature)) {
-            const cachedResult = executedCallResults.get(callSignature);
-            const toolMessage = new ToolMessage({
-              content: cachedResult || JSON.stringify({ message: 'Result already retrieved in previous step.' }),
-              tool_call_id: toolCall.id,
-            });
-            messages.push(toolMessage);
-            continue;
-          }
-
-          // Sanitized logging: log tool name and argument keys, avoiding sensitive amounts/notes
-          const argKeys = Object.keys(toolArgs || {}).join(', ');
-          console.log(`[AI Service] Executing tool: ${toolName} (params: ${argKeys || 'none'})`);
-
-          const selectedTool = toolMap[toolName];
-          if (!selectedTool) {
-            // LLM requested a tool that doesn't exist — respond with error
-            const errorResult = new ToolMessage({
-              content: JSON.stringify({ error: `Unknown tool: ${toolName}` }),
-              tool_call_id: toolCall.id,
-            });
-            messages.push(errorResult);
-            continue;
-          }
-
-          const startTime = Date.now();
-          try {
-            const toolResult = await selectedTool.invoke(toolArgs);
-            const durationMs = Date.now() - startTime;
-            console.log(`[AI Service] Completed tool: ${toolName} in ${durationMs}ms`);
-
-            toolsUsed.push(toolName);
-            const contentStr = typeof toolResult === 'string' ? toolResult : JSON.stringify(toolResult);
-
-            executedCallSignatures.add(callSignature);
-            executedCallResults.set(callSignature, contentStr);
-
-            const toolMessage = new ToolMessage({
-              content: contentStr,
-              tool_call_id: toolCall.id,
-            });
-            messages.push(toolMessage);
-          } catch (toolError) {
-            console.error(`[AI Service] Tool execution error (${toolName}):`, toolError.message);
-
-            const errorMessage = new ToolMessage({
-              content: JSON.stringify({ error: `Tool execution failed: ${toolError.message}` }),
-              tool_call_id: toolCall.id,
-            });
-            messages.push(errorMessage);
-          }
-        }
-
-        // Continue the loop — the LLM needs to see the tool results
-        continue;
-      }
-
-      // No tool calls — we have our final response
       return {
-        response: response.content || 'I was unable to generate a response. Please try rephrasing your question.',
-        toolsUsed: [...new Set(toolsUsed)], // Deduplicate
+        response:
+          lastAiMessage?.content ||
+          'I was unable to generate a response. Please try rephrasing your question.',
+        toolsUsed: [...new Set(toolsUsed)],
+        stepsTaken: finalState.stepsTaken || [],
+        evidence: finalState.evidence || {},
       };
-    }
+    } catch (error) {
+      console.error('[AI Service] LangGraph execution failed:', error.message);
 
-    // If we exhausted iterations, return whatever we have
-    return {
-      response: 'I reached the maximum number of analysis steps. Here is what I found so far based on the data retrieved. Please try a more specific question if you need additional details.',
-      toolsUsed: [...new Set(toolsUsed)],
-    };
+      if (error.message?.includes('API key')) {
+        throw new AppError('AI service authentication failed. Check your API key configuration.', 503);
+      }
+      if (error.message?.includes('quota') || error.message?.includes('rate')) {
+        throw new AppError('AI service rate limit reached. Please try again in a moment.', 429);
+      }
+
+      throw new AppError('AI service encountered an error. Please try again.', 502);
+    }
   }
 }
 

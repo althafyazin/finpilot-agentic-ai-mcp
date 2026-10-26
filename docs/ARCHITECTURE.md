@@ -92,7 +92,7 @@ This application enforces a strict **Modular Layered Architecture** (also known 
 
 ---
 
-## 3. AI Agent Architecture (LangChain.js + Tool-Calling Loop)
+## 3. AI Agent Architecture (LangGraph Multi-Step State Machine)
 
 ```
 [ User Request via AIChat.jsx ]
@@ -104,28 +104,90 @@ This application enforces a strict **Modular Layered Architecture** (also known 
 [ AI Controller (`aiController.js`) ]
               │
               ▼
-[ AI Service Agent Loop (`aiService.js`) ]
-   │
-   ├─► 1. Bind Per-User Dynamic Tools (`aiTools.js` via `createToolsForUser(userId)`)
-   ├─► 2. Invoke LLM (`ChatGoogleGenerativeAI` gemini-2.0-flash, temperature=0.3)
-   │
-   ▼ (Does LLM propose tool_calls?)
-  ┌─────────────────────────┐
-  │ YES: Execute Tool Loop  │ ──► [ AI Tool ] ──► [ Existing Service (Expense/Budget/Dashboard) ]
-  │ (Bounded <= 6 steps)    │                                     │
-  └───────────┬─────────────┘                                     ▼
-              │ (Feed deterministic ToolMessage back to LLM) [ MongoDB Queries ]
+[ AI Service (`aiService.js`) ] ──> Compiles & Invokes `financeGraph` (`userId`, `initialMessages`)
+              │
               ▼
-  ┌─────────────────────────┐
-  │ NO: Final Response      │ ──► Returns `{ response, toolsUsed }` to Client
-  └─────────────────────────┘
+      ┌─────────────────────────┐
+      │          START          │
+      └────────────┬────────────┘
+                   │
+                   ▼
+      ┌─────────────────────────┐
+ ┌──► │   agent_node (Reason)   │ ◄─────────────────────────┐
+ │    └────────────┬────────────┘                           │
+ │                 │                                        │
+ │                 ▼                                        │
+ │       [ Conditional Edge ]                               │
+ │       /                  \                               │
+ │ (Has tool_calls &        (No tool_calls or               │
+ │  stepCount < MAX)         final response ready)          │
+ │      /                            \                      │
+ │     ▼                              ▼                     │
+ │ ┌───────────────┐        ┌───────────────────┐           │
+ │ │   tool_node   │        │  synthesizer_node │           │
+ │ │(Execute Tools)│        │ (Ground in Evid.) │           │
+ │ └───────┬───────┘        └─────────┬─────────┘           │
+ │         │                          │                     │
+ │         └──────────────────────────┴─► (stepCount++) ────┘
+ │                                    │
+ │                                    ▼
+ │                          ┌───────────────────┐
+ └───────────────────────── │        END        │
+ (If stepCount >= MAX)      └───────────────────┘
 ```
 
 ### Critical Security & Architectural Invariants
-1. **User Identity Invariant**: The LLM is **never** asked for a `userId` and cannot pass one as a tool argument. `userId` is injected strictly by server-side authentication (`req.user._id`) into the tool factory.
+1. **User Identity Invariant**: The LLM is **never** asked for a `userId` and cannot pass one as a tool argument. `userId` is injected strictly by server-side authentication (`req.user._id`) into `financeGraph.invoke` and tool closures.
 2. **Zero Financial Math in LLM**: The LLM does not perform raw additions, subtractions, or database queries. All calculations are deterministically executed by existing services (`expenseService`, `budgetService`, `dashboardService`). The LLM only explains and structures the returned facts.
-3. **Bounded Agent Iterations**: The tool loop is hard-capped at 6 iterations to prevent infinite recursion, uncontrolled token usage, or runaway costs.
+3. **Bounded Agent Iterations**: The graph transition loop is hard-capped at 6 steps (`MAX_STEPS = 6`). If exceeded, the graph routes cleanly to `fallback_node` to return gathered findings rather than hanging in an infinite loop.
 4. **Resilient Category Matching**: The `get_expenses` tool resolves user-provided category names against accessible categories (`$or: [{ user: null }, { user: userId }]`), and safely informs the user/LLM if an unknown category is requested without returning misleading unfiltered totals.
 5. **Fail-Fast Configuration**: If `GOOGLE_GEMINI_API_KEY` is omitted, the service returns a graceful `503 Service Unavailable` with setup guidance without crashing the application.
 6. **Deterministic Financial Simulation Engine**: The `simulate_budget_change` tool calculates historical breach compliance over past months and projects annual impact using deterministic arithmetic. The `compare_periods` tool computes exact income, expense, and savings deltas alongside sorted category shifts. All date queries are anchored in UTC to prevent timezone month-shifting bugs.
 7. **Sanitized Observability & Call Memoization**: Tool execution logs record execution duration and parameter keys while omitting sensitive financial amounts or notes. In-turn tool call memoization prevents redundant executions of identical requests within the same agent loop.
+8. **Trajectory Transparency**: The state graph records human-friendly milestone descriptions in `stepsTaken` and structured facts in `evidence`. The frontend renders this analysis chain so users can inspect multi-step analytical reasoning without exposing internal raw tokens.
+9. **MCP Protocol Isolation**: The FinanceFlow MCP Server encapsulates business services behind official `@modelcontextprotocol/sdk` boundaries. Tools are dynamically discoverable via `tools/list` and executable via `tools/call`. Cross-tenant data leaks over generic JSON-RPC are physically prevented by lexically binding the authenticated `userId` to the server factory instance and rejecting unauthenticated calls with standard protocol errors.
+
+---
+
+## 4. Model Context Protocol (MCP) Decoupling Layer
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                       FinanceFlow Multi-Agent System                        │
+│                                                                             │
+│   ┌──────────────────────────┐               ┌──────────────────────────┐   │
+│   │  LangGraph State Machine │               │   External MCP Client    │   │
+│   │   (Agent / Synthesizer)  │               │ (e.g., Claude Desktop,   │   │
+│   └────────────┬─────────────┘               │  External Microservice)  │   │
+│                │                             └────────────┬─────────────┘   │
+│                ▼                                          │                 │
+│   ┌──────────────────────────┐                            │                 │
+│   │    Internal MCP Client   │                            │                 │
+│   │ (`src/mcp/client.js`)    │                            │                 │
+│   └────────────┬─────────────┘                            │                 │
+│                │                                          │                 │
+│                ▼ (JSON-RPC 2.0 / MCP Protocol)           ▼                 │
+│         [ InMemoryTransport ]                   [ Stdio / SSE Transport ]  │
+│                │                                          │                 │
+│                └───────────────────┬──────────────────────┘                 │
+│                                    ▼                                        │
+│                      ┌───────────────────────────┐                          │
+│                      │   FinanceFlow MCP Server  │                          │
+│                      │    (`src/mcp/server.js`)  │                          │
+│                      └─────────────┬─────────────┘                          │
+│                                    │ (Lexical User Scoping & Invariants)    │
+│                                    ▼                                        │
+│             ┌──────────────────────────────────────────────┐                │
+│             │   Core Deterministic Business Services       │                │
+│             │  (expenseService, budgetService, income...)  │                │
+│             └──────────────────────────────────────────────┘                │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Architectural Responsibilities
+- **Server Factory (`server/src/mcp/server.js`)**: Configures standard MCP tool definitions (`MCP_TOOL_DEFINITIONS`) and handles `tools/list` and `tools/call`. Lexically captures authenticated user context to enforce strict multi-tenant boundaries.
+- **Client Wrapper (`server/src/mcp/client.js`)**: Encapsulates official MCP `Client`, managing protocol handshakes, capability negotiation, and tool execution.
+- **Tool Adapter (`server/src/mcp/mcpToolAdapter.js`)**: Bridges dynamically discovered MCP tools into LangChain `DynamicStructuredTool` instances with Zod schema validation for consumption by LangGraph.
+- **Transports**:
+  - `InMemoryTransport`: Zero-overhead in-process agent execution for high-performance web traffic.
+  - `StdioServerTransport` (`server/src/mcp/stdioServer.js`): Standard I/O interface for developer inspection and external desktop clients.

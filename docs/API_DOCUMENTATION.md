@@ -73,7 +73,15 @@ Standard Error Response Structure:
       "message": "AI response generated successfully",
       "data": {
         "response": "Comparing August and September 2026: your total spending increased by $250.00 (+25.0%)...",
-        "toolsUsed": ["compare_periods"]
+        "toolsUsed": ["compare_periods", "get_budget_status"],
+        "stepsTaken": [
+          "Compared financial performance across periods",
+          "Retrieved category budget targets and utilization"
+        ],
+        "evidence": {
+          "compare_periods": { ... },
+          "get_budget_status": { ... }
+        }
       }
     }
     ```
@@ -89,4 +97,48 @@ Standard Error Response Structure:
 4. `get_budget_status`: Retrieves category budget limits, spent amounts, percentage used, and alert status.
 5. `get_category_breakdown`: Retrieves percentage spending breakdowns by category and trend charts.
 6. `compare_periods`: Compares income, expenses, net savings, and category spending shifts between two periods.
-7. `simulate_budget_change`: Evaluates historical breach compliance (3–12 months) and projected annual savings/deficits for what-if budget limit adjustments.
+7. `simulate_budget_change`: Evaluates historical breach compliance (3–12 months) and projected annual savings/deficits for what-if budget limit adjustments.
+
+---
+
+## 9. Model Context Protocol (MCP) Integration
+
+FinanceFlow implements the official **Model Context Protocol (MCP)** specification via `@modelcontextprotocol/sdk`, enabling standardized JSON-RPC 2.0 tool discovery and execution for external clients and internal decoupled agent workflows.
+
+### MCP Server Endpoints (JSON-RPC 2.0)
+- **Tool Listing Protocol (`tools/list`)**:
+  - **Request**: `{ "method": "tools/list", "params": {} }`
+  - **Response**: Returns JSON Schema definitions for all 7 tools registered under the `financeflow_` namespace.
+- **Tool Invocation Protocol (`tools/call`)**:
+  - **Request**: `{ "method": "tools/call", "params": { "name": "financeflow_compare_periods", "arguments": { "baseMonth": 7, "targetMonth": 8 } } }`
+  - **Response**: Standard MCP content envelope:
+    ```json
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"basePeriod\":\"Jul 2026\",\"targetPeriod\":\"Aug 2026\",\"deltaExpense\":-350,...}"
+        }
+      ]
+    }
+    ```
+
+### Registered Standardized MCP Tools
+| MCP Tool Name | Description | Required Parameters |
+| :--- | :--- | :--- |
+| `financeflow_get_expenses` | Monthly expenses with category filtering | None (`month`, `year`, `categoryName` optional) |
+| `financeflow_get_income` | Monthly income records and streams | None (`month`, `year` optional) |
+| `financeflow_get_financial_summary` | High-level lifetime balances and savings | None |
+| `financeflow_get_budget_status` | Budget limits, utilization, and alerts | None (`month`, `year` optional) |
+| `financeflow_get_category_breakdown` | Percentage distributions and top category | None (`month`, `year` optional) |
+| `financeflow_compare_periods` | Cross-period mathematical deltas and shifts | None (`baseMonth`, `baseYear`, `targetMonth`, `targetYear` optional) |
+| `financeflow_simulate_budget` | Historical compliance & projected annual savings | `categoryName` (plus `proposedAmountLimit` or `percentageChange`) |
+
+### Supported Transports & Authentication Scoping
+1. **InMemoryTransport**: Used for internal LangGraph execution. Eliminates network/IPC serialization overhead while maintaining 100% MCP protocol compliance.
+2. **Stdio Transport (`server/src/mcp/stdioServer.js`)**: Allows external MCP clients (Claude Desktop, MCP Inspector) to interact via standard I/O:
+   ```bash
+   FINANCEFLOW_USER_ID=<userId> node src/mcp/stdioServer.js
+   ```
+3. **Multi-Tenant Security Invariant**: Unauthenticated tool calls without a valid user ID or session token are strictly rejected with standard MCP JSON-RPC protocol error codes (`ErrorCode.InvalidRequest` / `-32001 Unauthorized`).
+

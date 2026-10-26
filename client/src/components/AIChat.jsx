@@ -71,10 +71,12 @@ const AIChat = () => {
 
     try {
       const response = await aiApi.chat(trimmed);
+      const payload = response.data?.data || response.data || {};
       const aiResponse = {
         role: 'assistant',
-        content: response.data?.response || response.response || 'I could not generate a response.',
-        toolsUsed: response.data?.toolsUsed || response.toolsUsed || [],
+        content: payload.response || response.response || 'I could not generate a response.',
+        toolsUsed: payload.toolsUsed || response.toolsUsed || [],
+        stepsTaken: payload.stepsTaken || [],
       };
       setMessages((prev) => [...prev, aiResponse]);
     } catch (error) {
@@ -172,6 +174,27 @@ const AIChat = () => {
                 >
                   {/* Message Content — render with basic markdown-like formatting */}
                   <div className="whitespace-pre-wrap break-words">{msg.content}</div>
+
+                  {/* Steps Taken Milestones */}
+                  {msg.stepsTaken && msg.stepsTaken.length > 0 && (
+                    <div className="mt-2.5 pt-2.5 border-t border-slate-200/60 dark:border-slate-600/60">
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
+                        <Sparkles className="w-3 h-3 text-violet-500" />
+                        <span className="font-medium">Analysis chain:</span>
+                      </div>
+                      <div className="space-y-1">
+                        {msg.stepsTaken.map((step, sIdx) => (
+                          <div
+                            key={sIdx}
+                            className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300"
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-violet-400 shrink-0" />
+                            <span>{step}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Tools Used Badge */}
                   {msg.toolsUsed && msg.toolsUsed.length > 0 && (

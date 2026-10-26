@@ -85,8 +85,8 @@ money-management-app/
 ### Agentic Personal Finance Intelligence Platform
 - [x] **Phase 10 (AI Phase 1): Basic AI Assistant & Tool Foundation** (LangChain.js, 5 tools, AIChat panel)
 - [x] **Phase 11 (AI Phase 2): Advanced Tool Calling & Simulation** (Period comparison, budget what-ifs)
-- [ ] **Phase 12 (AI Phase 3): LangGraph Agent Orchestration** (State machines, multi-step planning)
-- [ ] **Phase 13 (AI Phase 4): Genuine MCP Client/Server** (Model Context Protocol SDK integration)
+- [x] **Phase 12 (AI Phase 3): LangGraph Agent Orchestration** (State machines, multi-step planning)
+- [x] **Phase 13 (AI Phase 4): Genuine MCP Client/Server** (Model Context Protocol SDK integration)
 - [ ] **Phase 14 (AI Phase 5): External Service Integrations** (Google Calendar, Google Drive)
 - [ ] **Phase 15 (AI Phase 6): Human Approval & Controlled Write Actions** (Cryptographic HITL tokens)
 - [ ] **Phase 16 (AI Phase 7): Comprehensive Security & Guardrails** (Prompt injection, IDOR defenses)

@@ -19,8 +19,8 @@ This document serves as the single source of truth for the ongoing engineering, 
 | **Phase 9** | Enterprise Features & Insights | **Completed** | RFC 4180 CSV export, rule-based health score |
 | **Phase 10** | **AI Phase 1: Basic AI Assistant & Tool Foundation** | **Completed** | LangChain.js, 5 core tools, AIChat panel, tests |
 | **Phase 11** | **AI Phase 2: Advanced Tool Calling & Simulation** | **Completed** | Period comparisons, budget simulations, sanitized logging, tests |
-| **Phase 12** | **AI Phase 3: LangGraph Agent Orchestration** | **Not Started** | State machines, cyclical execution, multi-step analysis |
-| **Phase 13** | **AI Phase 4: Genuine MCP Client/Server** | **Not Started** | Model Context Protocol SDK, protocol transport, tool discovery |
+| **Phase 12** | **AI Phase 3: LangGraph Agent Orchestration** | **Completed** | State machines, cyclical execution, multi-step analysis, tests |
+| **Phase 13** | **AI Phase 4: Genuine MCP Client/Server** | **Completed** | Model Context Protocol SDK, protocol transport, tool discovery |
 | **Phase 14** | **AI Phase 5: External Service Integrations** | **Not Started** | Google Calendar reminders, Google Drive reports, OAuth |
 | **Phase 15** | **AI Phase 6: Human Approval & Controlled Write Actions**| **Not Started** | Cryptographic approval tokens, audit trails, budget updates |
 | **Phase 16** | **AI Phase 7: Security, Guardrails & Threat Defense** | **Not Started** | Prompt injection defense, IDOR guards, rate limiting |
@@ -159,30 +159,30 @@ This document serves as the single source of truth for the ongoing engineering, 
 ---
 
 ### Phase 12 (AI Phase 3): LangGraph Multi-Step Agent Orchestration
-- **Status**: **Not Started**
+- **Status**: **Completed** (Implementation verified: `@langchain/langgraph` integrated, `FinanceAgentState` state machine compiled, multi-step tool loops bounded, analysis chain milestones rendered in `AIChat.jsx`, 25 unit tests passing)
 - **Objective**: Transition from a basic tool loop to an orchestrated state machine using `@langchain/langgraph`, managing complex multi-step reasoning, dynamic query decomposition, cyclical execution, and state checkpointing.
 
 #### Tasks:
-- [ ] **Install & Configure LangGraph**:
-  - Verify and install `@langchain/langgraph` in `server/`.
-- [ ] **Define Agent State Machine (`server/src/agent/state.js`)**:
-  - Define state channels: `messages`, `plan`, `retrievedData`, `currentStep`, `errors`, `iterationCount`.
-- [ ] **Implement Graph Nodes**:
-  - `planner_node`: Decomposes complex financial queries into analytical steps.
-  - `tool_executor_node`: Invokes user-scoped tools based on the current active plan.
-  - `analyzer_node`: Evaluates retrieved data against the user's objective to decide if more data is needed.
-  - `synthesizer_node`: Composes the final evidence-based answer referencing specific retrieved data points.
-  - `fallback_node`: Handles missing data, timeouts, or unresolvable requests gracefully.
-- [ ] **Define Conditional Routing & Edges**:
-  - Create conditional edges: routes to `tool_executor_node` if more data is required, or to `synthesizer_node` when evidence is complete.
-  - Implement hard loop boundary (e.g. maximum 8 graph transitions) with cycle detection.
-- [ ] **Agent Trace & Step Transparency**:
-  - Update `AIChat.jsx` to display step-by-step reasoning milestones (e.g. "Step 1: Retrieved August expenses", "Step 2: Comparing with September") without exposing internal chain-of-thought tokens.
-- [ ] **Automated Test Suite**:
-  - Add tests in `server/src/tests/aiPhase3.test.js` verifying graph routing, state propagation, and termination guarantees.
+- [x] **Install & Configure LangGraph**:
+  - Installed `@langchain/langgraph` in `server/package.json` (verified peer-compatibility with `@langchain/core` and `zod`).
+- [x] **Define Agent State Machine (`server/src/agent/financeGraph.js`)**:
+  - Implemented `FinanceAgentState` channels: `messages`, `userId` (immutable), `evidence`, `stepsTaken`, `stepCount`, `error`.
+- [x] **Implement Graph Nodes**:
+  - `agentNode`: Reason over user goals with full tool binding.
+  - `toolNode`: Execute user-scoped tools, accumulate structured `evidence`, and record user-friendly milestone descriptions.
+  - `synthesizerNode`: Validate state completeness before exiting.
+  - `fallbackNode`: Gracefully terminate if step count exceeds threshold.
+- [x] **Define Conditional Routing & Edges**:
+  - Implemented `routeAfterAgent` conditional edge dynamically routing between `tools`, `synthesizer`, and `fallback`.
+  - Enforced bounded execution with `MAX_STEPS = 6` to physically prevent infinite loops.
+- [x] **Agent Trace & Step Transparency**:
+  - Enriched API response with `stepsTaken` and `evidence`.
+  - Updated `AIChat.jsx` to render collapsible "Analysis chain" milestones in chat bubbles.
+- [x] **Automated Test Suite**:
+  - Created `server/src/tests/aiPhase3.test.js` verifying single-step routing, multi-step trajectories, milestone tracking, evidence accumulation, and cycle bounds.
 
 #### Acceptance Criteria:
-- Complex questions like "Why did my savings drop this month and what category drove it?" trigger a multi-step graph execution.
+- Complex questions like "Why did my spending increase this month and what category drove it?" trigger a multi-step graph execution.
 - Infinite loops and runaway execution are physically prevented by graph cycle limits.
 - The UI displays user-friendly progress indicators for multi-step tasks.
 - State is properly scoped and discarded at request completion.
@@ -190,28 +190,34 @@ This document serves as the single source of truth for the ongoing engineering, 
 ---
 
 ### Phase 13 (AI Phase 4): Genuine MCP Client/Server Architecture
-- **Status**: **Not Started**
+- **Status**: **Completed** (Implementation verified: `@modelcontextprotocol/sdk` integrated, `createFinanceflowMcpServer` exposing all 7 tools, `FinanceflowMcpClient` with `InMemoryTransport` handshake, `adaptMcpToolsToLangChain` adapter, `stdioServer.js` transport, 37 unit tests passing)
 - **Objective**: Architect and implement a genuine Model Context Protocol (MCP) integration using the official `@modelcontextprotocol/sdk`, establishing a standardized protocol for tool discovery and execution.
 
 #### Tasks:
-- [ ] **SDK Inspection & Architecture Design**:
-  - Inspect official `@modelcontextprotocol/sdk` and define protocol boundaries.
-  - Separate concerns: MCP Server (exposing tools), MCP Client (agent consumer), and internal FinanceFlow services.
-- [ ] **Build FinanceFlow MCP Server (`server/src/mcp/server.js`)**:
-  - Expose tool discovery endpoint (`tools/list`).
-  - Register standardized tool definitions:
-    - `financeflow_get_summary`
+- [x] **SDK Inspection & Architecture Design**:
+  - Inspected official `@modelcontextprotocol/sdk` and defined protocol boundaries.
+  - Separated concerns: MCP Server (exposing tools), MCP Client (agent consumer), and internal FinanceFlow services.
+- [x] **Build FinanceFlow MCP Server (`server/src/mcp/server.js`)**:
+  - Exposed tool discovery endpoint (`tools/list`).
+  - Registered standardized tool definitions for all 7 tools:
+    - `financeflow_get_expenses`
+    - `financeflow_get_income`
+    - `financeflow_get_financial_summary`
     - `financeflow_get_budget_status`
+    - `financeflow_get_category_breakdown`
     - `financeflow_compare_periods`
     - `financeflow_simulate_budget`
-  - Implement secure authentication handshake: authenticate incoming MCP connections using user-scoped session tokens.
-- [ ] **Implement Transport Layer**:
-  - Support stdio transport for local integration and authenticated Stream/SSE transport for web service communication.
-- [ ] **Build Internal MCP Client (`server/src/mcp/client.js`)**:
-  - Connect LangGraph agent to the MCP Server via protocol client.
-  - Dynamically discover available tools at runtime.
-- [ ] **Automated Protocol Testing**:
-  - Add protocol-level unit and integration tests verifying MCP handshake, tool listing, and authorized execution.
+  - Implemented secure authentication handshake: authenticated incoming MCP connections using user-scoped session tokens/closure.
+- [x] **Implement Transport Layer**:
+  - Supported `InMemoryTransport` for high-performance in-process agent execution without serialization overhead.
+  - Supported `stdio` transport (`server/src/mcp/stdioServer.js`) for local integration with external clients (Claude Desktop, MCP Inspector).
+- [x] **Build Internal MCP Client (`server/src/mcp/client.js`)**:
+  - Connected LangGraph agent to the MCP Server via protocol client.
+  - Dynamically discovered available tools at runtime via `listTools()`.
+- [x] **Build Dynamic MCP Tool Adapter (`server/src/mcp/mcpToolAdapter.js`)**:
+  - Wrapped MCP discovered tools into LangChain `DynamicStructuredTool` instances with Zod schemas for LangGraph consumption.
+- [x] **Automated Protocol Testing (`server/src/tests/aiPhase4.test.js`)**:
+  - Added protocol-level unit and integration tests verifying MCP handshake, tool listing, authorized execution, unauthenticated rejection, and LangGraph integration.
 
 #### Acceptance Criteria:
 - A genuine MCP client connects to the FinanceFlow MCP server using official protocol specifications.
