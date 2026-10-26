@@ -190,4 +190,6 @@ This application enforces a strict **Modular Layered Architecture** (also known 
 - **Tool Adapter (`server/src/mcp/mcpToolAdapter.js`)**: Bridges dynamically discovered MCP tools into LangChain `DynamicStructuredTool` instances with Zod schema validation for consumption by LangGraph.
 - **Transports**:
   - `InMemoryTransport`: Zero-overhead in-process agent execution for high-performance web traffic.
-  - `StdioServerTransport` (`server/src/mcp/stdioServer.js`): Standard I/O interface for developer inspection and external desktop clients.
+  - `StdioServerTransport` (`server/src/mcp/stdioServer.js`): Standard I/O interface for developer inspection and external desktop clients.
+  - `StreamableHTTPServerTransport` (`server/src/mcp/httpServer.js`): Remote HTTP transport implementing the MCP Streamable HTTP specification over `POST /mcp` (SSE-streamed responses), `GET /mcp` (SSE event streaming), and `DELETE /mcp` (session termination). Enforces cryptographic Bearer JWT authentication, user-to-session ownership binding, and DNS rebinding protection via `hostHeaderValidation`.
+

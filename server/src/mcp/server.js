@@ -207,11 +207,12 @@ function createFinanceflowMcpServer(options = {}) {
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: toolArgs } = request.params;
 
-    // Security Invariant: Enforce authentication on tool execution
-    if (!userId && !sessionToken) {
+    // Security Invariant: Enforce verified authentication on tool execution.
+    // userId must be a verified user identity string resolved from server-side authentication.
+    if (!userId || typeof userId !== 'string' || !userId.trim()) {
       throw new McpError(
         ErrorCode.InvalidRequest,
-        'Unauthorized: Valid userId or authenticated session token is required to execute FinanceFlow tools.'
+        'Unauthorized: Valid userId is required to execute FinanceFlow tools.'
       );
     }
 

@@ -40,14 +40,16 @@
   - Enhanced frontend `AIChat.jsx` to render collapsible "Analysis chain" milestones for multi-step reasoning transparency.
   - Created automated test suite `server/src/tests/aiPhase3.test.js` covering single-step routing, multi-step trajectories, evidence accumulation, and cycle bounds (all 25 server tests passing).
 
-- [x] **Phase 13: Agentic AI Integration — Phase 4: Genuine Model Context Protocol (MCP) Client/Server Architecture** (2026-10-26)
+- [x] **Phase 13: Agentic AI Integration — Phase 4: Genuine Model Context Protocol (MCP) Client/Server Architecture & Remote Streamable HTTP** (2026-10-26)
   - Integrated official `@modelcontextprotocol/sdk` to decouple financial tool providers from agent reasoning consumers.
   - Implemented `FinanceFlow MCP Server` (`server/src/mcp/server.js`) exposing standardized JSON-RPC 2.0 endpoints for all 7 tools: `financeflow_get_expenses`, `financeflow_get_income`, `financeflow_get_financial_summary`, `financeflow_get_budget_status`, `financeflow_get_category_breakdown`, `financeflow_compare_periods`, and `financeflow_simulate_budget`.
   - Implemented lexical user session scoping and authentication enforcement: unauthenticated protocol tool calls are strictly rejected with standard MCP errors (`ErrorCode.InvalidRequest`).
-  - Implemented dual transport layers: `InMemoryTransport` for zero-overhead in-process agent execution, and `stdio` transport (`server/src/mcp/stdioServer.js`) for external clients (Claude Desktop, MCP Inspector).
+  - Implemented three transport layers: `InMemoryTransport` for zero-overhead in-process agent execution, `stdio` transport (`server/src/mcp/stdioServer.js`) for external local clients (Claude Desktop, MCP Inspector), and `StreamableHTTPServerTransport` (`server/src/mcp/httpServer.js`) for remote external clients over HTTP/SSE.
+  - Built Remote Streamable HTTP entrypoint (`POST /mcp`, `GET /mcp`, `DELETE /mcp`) with cryptographic Bearer JWT authentication, user-to-session identity binding, DNS rebinding guards (`hostHeaderValidation`), and idle session cleanup.
   - Built `FinanceflowMcpClient` (`server/src/mcp/client.js`) for dynamic runtime discovery (`tools/list`) and invocation (`tools/call`).
   - Built `mcpToolAdapter.js` translating discovered MCP tools into LangChain `DynamicStructuredTool` instances with Zod schema validation for seamless consumption by `financeGraph.js`.
-  - Created automated test suite `server/src/tests/aiPhase4.test.js` verifying protocol handshake, schema compliance, unauthenticated rejection, and end-to-end LangGraph state machine execution (all 37 unit tests passing).
+  - Created automated test suites `server/src/tests/aiPhase4.test.js` and `server/src/tests/aiPhase4Http.test.js` verifying in-memory and Streamable HTTP protocol handshakes, schema compliance, session lifecycle, cross-tenant protection, and official client SDK connectivity (all 51 unit tests passing).
+
 
 ## Completed Milestones Summary
 🎉 **Full-Stack Enterprise Money Management Application with Agentic AI Assistant (FinanceFlow)**

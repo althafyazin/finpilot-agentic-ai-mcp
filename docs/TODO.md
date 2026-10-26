@@ -190,7 +190,7 @@ This document serves as the single source of truth for the ongoing engineering, 
 ---
 
 ### Phase 13 (AI Phase 4): Genuine MCP Client/Server Architecture
-- **Status**: **Completed** (Implementation verified: `@modelcontextprotocol/sdk` integrated, `createFinanceflowMcpServer` exposing all 7 tools, `FinanceflowMcpClient` with `InMemoryTransport` handshake, `adaptMcpToolsToLangChain` adapter, `stdioServer.js` transport, 37 unit tests passing)
+- **Status**: **Completed** (Implementation verified: `@modelcontextprotocol/sdk` integrated, `createFinanceflowMcpServer` exposing all 7 tools, `FinanceflowMcpClient` with `InMemoryTransport` handshake, `adaptMcpToolsToLangChain` adapter, `stdioServer.js` transport, Remote Streamable HTTP server `httpServer.js` with Bearer auth and session lifecycle, 51 unit tests passing)
 - **Objective**: Architect and implement a genuine Model Context Protocol (MCP) integration using the official `@modelcontextprotocol/sdk`, establishing a standardized protocol for tool discovery and execution.
 
 #### Tasks:
@@ -211,13 +211,15 @@ This document serves as the single source of truth for the ongoing engineering, 
 - [x] **Implement Transport Layer**:
   - Supported `InMemoryTransport` for high-performance in-process agent execution without serialization overhead.
   - Supported `stdio` transport (`server/src/mcp/stdioServer.js`) for local integration with external clients (Claude Desktop, MCP Inspector).
+  - Supported Remote Streamable HTTP transport (`server/src/mcp/httpServer.js`) using `StreamableHTTPServerTransport`, with Bearer JWT auth, DNS rebinding guards (`hostHeaderValidation`), stateful session mapping, and idle session cleanup.
 - [x] **Build Internal MCP Client (`server/src/mcp/client.js`)**:
   - Connected LangGraph agent to the MCP Server via protocol client.
   - Dynamically discovered available tools at runtime via `listTools()`.
 - [x] **Build Dynamic MCP Tool Adapter (`server/src/mcp/mcpToolAdapter.js`)**:
   - Wrapped MCP discovered tools into LangChain `DynamicStructuredTool` instances with Zod schemas for LangGraph consumption.
-- [x] **Automated Protocol Testing (`server/src/tests/aiPhase4.test.js`)**:
-  - Added protocol-level unit and integration tests verifying MCP handshake, tool listing, authorized execution, unauthenticated rejection, and LangGraph integration.
+- [x] **Automated Protocol Testing**:
+  - `server/src/tests/aiPhase4.test.js`: Verified in-memory MCP handshake, tool listing, authorized execution, unauthenticated rejection, and LangGraph integration.
+  - `server/src/tests/aiPhase4Http.test.js`: Verified Streamable HTTP handshake (`isInitializeRequest`), tool listing, tool execution, session termination (`DELETE /mcp`), Bearer token validation, cross-tenant isolation, DNS rebinding protection, and official client SDK connectivity (51 total server tests passing).
 
 #### Acceptance Criteria:
 - A genuine MCP client connects to the FinanceFlow MCP server using official protocol specifications.
