@@ -192,4 +192,58 @@ This application enforces a strict **Modular Layered Architecture** (also known 
   - `InMemoryTransport`: Zero-overhead in-process agent execution for high-performance web traffic.
   - `StdioServerTransport` (`server/src/mcp/stdioServer.js`): Standard I/O interface for developer inspection and external desktop clients.
   - `StreamableHTTPServerTransport` (`server/src/mcp/httpServer.js`): Remote HTTP transport implementing the MCP Streamable HTTP specification over `POST /mcp` (SSE-streamed responses), `GET /mcp` (SSE event streaming), and `DELETE /mcp` (session termination). Enforces cryptographic Bearer JWT authentication, user-to-session ownership binding, and DNS rebinding protection via `hostHeaderValidation`.
-
+
+---
+
+## 5. External Productivity Services & Token Encryption Layer
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                     External Service Integrations Architecture              │
+│                                                                             │
+│   ┌──────────────────────────┐               ┌──────────────────────────┐   │
+│   │  LangGraph Agent Tools   │               │     MCP Protocol Tools   │   │
+│   │(schedule_financial_review│               │ (financeflow_schedule_   │   │
+│   │ export_report_to_drive)  │               │  financeflow_export_...) │   │
+│   └────────────┬─────────────┘               └────────────┬─────────────┘   │
+│                │                                          │                 │
+│                └───────────────────┬──────────────────────┘                 │
+│                                    ▼                                        │
+│                   ┌──────────────────────────────────┐                      │
+│                   │    Domain Services Integration   │                      │
+│                   │ (calendarService / driveService) │                      │
+│                   └────────────────┬─────────────────┘                      │
+│                                    │                                        │
+│           ┌────────────────────────┴────────────────────────┐               │
+│           ▼                                                 ▼               │
+│ ┌───────────────────────────┐                     ┌───────────────────┐     │
+│ │ Human Confirmation Gate   │                     │ exportService.js  │     │
+│ │ (Draft Proposal Fallback) │                     │ (RFC 4180 CSV)    │     │
+│ └─────────┬─────────────────┘                     └─────────┬─────────┘     │
+│           │                                                 │               │
+│           └────────────────────────┬────────────────────────┘               │
+│                                    ▼                                        │
+│                   ┌──────────────────────────────────┐                      │
+│                   │     googleOAuthService.js        │                      │
+│                   │ (auto-refresh, token management) │                      │
+│                   └────────────────┬─────────────────┘                      │
+│                                    │ (Encrypted at Rest)                    │
+│                                    ▼                                        │
+│                   ┌──────────────────────────────────┐                      │
+│                   │   OAuthIntegration Model         │                      │
+│                   │ (AES-256-GCM + Scrypt 32-byte)   │                      │
+│                   └────────────────┬─────────────────┘                      │
+│                                    │                                        │
+│                                    ▼                                        │
+│                   ┌──────────────────────────────────┐                      │
+│                   │    Google APIs (Calendar / Drive)│                      │
+│                   └──────────────────────────────────┘                      │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Architectural Invariants for External Integrations
+1. **Decoupled Fallback Guarantee**: Core FinanceFlow features, analytics, and AI agent reasoning remain 100% operational when third-party OAuth credentials are missing, unconfigured, or revoked. The agent returns clear instructions rather than throwing unhandled exceptions.
+2. **Zero Mathematical Duplication**: The Google Drive export workflow never writes ad-hoc database queries or formatting. It delegates directly to `exportService.generateFinancialCsv` to ensure strict single-source-of-truth calculations across the platform.
+3. **Human-in-the-Loop (HITL) Confirmation**: External write mutations (such as adding events to Google Calendar) never execute blindly. When `confirmed: false` (the default), `calendarService` generates a structured draft proposal asking for user agreement. Only when `confirmed: true` is provided will the external Google Calendar API be invoked.
+4. **AES-256-GCM Cryptographic Storage**: Third-party OAuth access and refresh tokens are encrypted at rest using AES-256-GCM authenticated cipher with 32-byte keys derived from `JWT_SECRET` via `crypto.scryptSync`. Each stored token incorporates an independent 16-byte random IV and 16-byte authentication tag, ensuring confidentiality and detecting tampering.
+5. **Automatic Token Refresh**: The `googleOAuthService` verifies token expiration on every access, automatically exchanging the refresh token for a new access token when expired and updating the encrypted record in MongoDB transparently.

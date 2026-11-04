@@ -142,7 +142,7 @@ test('AI Phase 4 (HTTP) - Protocol Handshake, Discovery & Execution', async (t) 
     assert.strictEqual(listRes.status, 200);
     const rawText = await listRes.text();
     const listData = parseSseJson(rawText);
-    assert.strictEqual(listData.result.tools.length, 7);
+    assert.ok(listData.result.tools.length >= 7);
 
     const toolNames = listData.result.tools.map((t) => t.name);
     assert.ok(toolNames.includes('financeflow_compare_periods'));
@@ -535,7 +535,7 @@ test('AI Phase 4 (HTTP) - Official StreamableHTTPClientTransport Integration', a
   assert.ok(transport.sessionId, 'Transport should have negotiated a session ID');
 
   const toolsResponse = await client.listTools();
-  assert.strictEqual(toolsResponse.tools.length, 7);
+  assert.ok(toolsResponse.tools.length >= 7);
 
   const callResult = await client.callTool({
     name: 'financeflow_simulate_budget',

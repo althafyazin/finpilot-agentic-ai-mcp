@@ -29,7 +29,7 @@ const SUGGESTED_PROMPTS = [
   'How much did I spend this month?',
   'Compare this month to last month',
   'What are my top expense categories?',
-  'What if I cut dining out by 15%?',
+  'Schedule my monthly financial review',
 ];
 
 const AIChat = () => {
@@ -107,6 +107,8 @@ const AIChat = () => {
     get_category_breakdown: 'Category Breakdown',
     compare_periods: 'Period Comparison',
     simulate_budget_change: 'Budget Simulation',
+    schedule_financial_review: 'Google Calendar',
+    export_report_to_drive: 'Google Drive',
   };
 
   return (

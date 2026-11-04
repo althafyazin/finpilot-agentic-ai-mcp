@@ -98,6 +98,8 @@ Standard Error Response Structure:
 5. `get_category_breakdown`: Retrieves percentage spending breakdowns by category and trend charts.
 6. `compare_periods`: Compares income, expenses, net savings, and category spending shifts between two periods.
 7. `simulate_budget_change`: Evaluates historical breach compliance (3–12 months) and projected annual savings/deficits for what-if budget limit adjustments.
+8. `schedule_financial_review`: Proposes (confirmed: false) or schedules (confirmed: true) a monthly financial review reminder on Google Calendar with human confirmation guard.
+9. `export_report_to_drive`: Generates a monthly financial summary CSV via exportService and uploads to user's Google Drive via multipart API v3.
 
 ---
 
@@ -133,6 +135,8 @@ FinanceFlow implements the official **Model Context Protocol (MCP)** specificati
 | `financeflow_get_category_breakdown` | Percentage distributions and top category | None (`month`, `year` optional) |
 | `financeflow_compare_periods` | Cross-period mathematical deltas and shifts | None (`baseMonth`, `baseYear`, `targetMonth`, `targetYear` optional) |
 | `financeflow_simulate_budget` | Historical compliance & projected annual savings | `categoryName` (plus `proposedAmountLimit` or `percentageChange`) |
+| `financeflow_schedule_financial_review` | Proposes or schedules budget review on Google Calendar | None (`reviewDate`, `title`, `durationMinutes`, `confirmed` optional) |
+| `financeflow_export_report_to_drive` | Exports financial CSV to Google Drive | None (`month`, `year`, `fileFormat` optional) |
 
 ### Supported Transports & Authentication Scoping
 1. **InMemoryTransport**: Used for internal LangGraph execution. Eliminates network/IPC serialization overhead while maintaining 100% MCP protocol compliance.
@@ -165,4 +169,19 @@ To connect Claude or remote agent systems to FinanceFlow over HTTPS:
    - **Headers**:
      - `Authorization`: `Bearer <token>`
 
-
+---
+
+## 10. External Service Integrations (OAuth 2.0)
+
+Base URL: `/api/v1/integrations/google` (All endpoints require `Authorization: Bearer <token>`).
+
+### Endpoints
+- `GET /status`: Retrieves current Google integration status, connected email, scopes, and expiration.
+  - **Response (200)**: `{ "success": true, "data": { "connected": true, "provider": "google", "accountEmail": "user@gmail.com", "scopes": [...], "expiresAt": "..." } }`
+- `GET /auth-url`: Generates Google OAuth 2.0 consent URL requesting `calendar.events` and `drive.file` scopes with offline access (`access_type=offline`).
+  - **Response (200)**: `{ "success": true, "data": { "url": "https://accounts.google.com/o/oauth2/v2/auth?..." } }`
+- `POST /callback`: Exchanges authorization code from Google OAuth redirect for tokens and persists encrypted credentials via AES-256-GCM.
+  - **Request**: `{ "code": "4/0A..." }`
+  - **Response (200)**: `{ "success": true, "message": "Google integration successfully connected", "data": { "accountEmail": "user@gmail.com" } }`
+- `POST /disconnect`: Revokes Google access/refresh tokens and deletes OAuth integration record from database.
+  - **Response (200)**: `{ "success": true, "message": "Google integration disconnected and tokens revoked" }`

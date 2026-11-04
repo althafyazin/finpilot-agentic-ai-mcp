@@ -155,6 +155,59 @@ const MCP_TOOL_DEFINITIONS = [
       required: ['categoryName'],
     },
   },
+  {
+    name: 'financeflow_schedule_financial_review',
+    description:
+      'Proposes or schedules a monthly financial review reminder on the user\'s Google Calendar. Set confirmed to true only when the user explicitly agrees to schedule the event.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        reviewDate: {
+          type: 'string',
+          description: 'Date for the review in YYYY-MM-DD format (e.g., "2026-11-05"). Defaults to the 1st of next month.',
+        },
+        title: {
+          type: 'string',
+          description: 'Title of the calendar event.',
+        },
+        durationMinutes: {
+          type: 'number',
+          description: 'Length of the review meeting in minutes (default: 30).',
+        },
+        description: {
+          type: 'string',
+          description: 'Agenda notes or financial metrics to review during the session.',
+        },
+        confirmed: {
+          type: 'boolean',
+          description: 'True if user has explicitly confirmed scheduling the event; false or omitted generates a proposal.',
+        },
+      },
+    },
+  },
+  {
+    name: 'financeflow_export_report_to_drive',
+    description:
+      'Generates a monthly financial summary report (CSV format) and uploads it directly to the user\'s Google Drive account.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        month: {
+          type: 'number',
+          description: 'Month number (1-12) for the export. Defaults to current month.',
+        },
+        year: {
+          type: 'number',
+          description: 'Four-digit calendar year (e.g., 2026). Defaults to current year.',
+        },
+        fileFormat: {
+          type: 'string',
+          enum: ['csv'],
+          description: 'Export format. Currently supports "csv" (default).',
+        },
+      },
+    },
+  },
 ];
 
 /**
@@ -167,8 +220,10 @@ function normalizeToolName(toolName) {
     ? toolName.replace('financeflow_', '')
     : toolName;
 
-  // Map 'simulate_budget' to 'simulate_budget_change'
+  // Map aliases to internal tool names
   if (unprefixed === 'simulate_budget') return 'simulate_budget_change';
+  if (unprefixed === 'schedule_review') return 'schedule_financial_review';
+  if (unprefixed === 'export_to_drive') return 'export_report_to_drive';
   return unprefixed;
 }
 

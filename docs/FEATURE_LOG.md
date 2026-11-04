@@ -51,6 +51,18 @@
   - Created automated test suites `server/src/tests/aiPhase4.test.js` and `server/src/tests/aiPhase4Http.test.js` verifying in-memory and Streamable HTTP protocol handshakes, schema compliance, session lifecycle, cross-tenant protection, and official client SDK connectivity (all 51 unit tests passing).
 
 
+- [x] **Phase 14: Agentic AI Integration — Phase 5: Useful External Service Integrations (Google Calendar & Google Drive)** (2026-10-30)
+  - Designed and implemented cryptographic token storage (server/src/utils/encryption.js) using AES-256-GCM authenticated cipher with 32-byte derived keys via crypto.scryptSync, 16-byte random IVs, and 16-byte authentication tags to guarantee at-rest token security and detect tampering.
+  - Built OAuthIntegration Mongoose model (server/src/models/OAuthIntegration.js) storing encrypted tokens, scopes, and expiration metadata with { user: 1, provider: 1 } compound unique indexing.
+  - Implemented googleOAuthService.js handling standard Google OAuth 2.0 authorization URL generation, authorization code exchange, automatic token refresh for expired access tokens, and complete token revocation/disconnect.
+  - Built calendarService.js providing automated Google Calendar v3 scheduling with a human-in-the-loop draft proposal safeguard (confirmed: false yields structured review proposal; confirmed: true invokes external API).
+  - Built driveService.js automating monthly financial report generation and upload to Google Drive via multipart API v3, fully reusing verified arithmetic and CSV formatting from exportService.generateFinancialCsv.
+  - Implemented decoupled fallback architecture: 100% of core FinanceFlow features and AI agent tools function seamlessly without error when integrations are disconnected or unconfigured.
+  - Added Tool 8 (schedule_financial_review) and Tool 9 (export_report_to_drive) to createToolsForUser in aiTools.js, financeGraph.js milestones, MCP tool definitions in server/src/mcp/server.js, and Zod schemas in mcpToolAdapter.js.
+  - Added REST integration routes (/api/v1/integrations/google) protected by JWT authentication and client API client (client/src/api/integrationApi.js).
+  - Added frontend integration badges and suggested action prompts in client/src/components/AIChat.jsx.
+  - Created automated test suite server/src/tests/aiPhase5External.test.js covering encryption, tampering detection, model expiration, decoupled fallbacks, calendar proposal/scheduling, drive upload, tool schemas, and LangGraph multi-step execution (all 71 server tests passing).
+
 ## Completed Milestones Summary
 🎉 **Full-Stack Enterprise Money Management Application with Agentic AI Assistant (FinanceFlow)**
 - Phase 1: Core Express Infrastructure & Health System
@@ -66,3 +78,4 @@
 - Phase 11: Agentic AI Integration Phase 2 (Advanced Tool Calling, Period Comparisons & Budget Simulations)
 - Phase 12: Agentic AI Integration Phase 3 (LangGraph Multi-Step State Machine & Trajectory Tracking)
 - Phase 13: Agentic AI Integration Phase 4 (Genuine Model Context Protocol (MCP) Client/Server Architecture)
+- Phase 14: Agentic AI Integration Phase 5 (Useful External Service Integrations: Google Calendar & Google Drive)

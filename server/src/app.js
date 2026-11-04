@@ -15,6 +15,7 @@ const exportRoutes = require('./routes/exportRoutes');
 const insightRoutes = require('./routes/insightRoutes');
 const recurringRoutes = require('./routes/recurringRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const integrationRoutes = require('./routes/integrationRoutes');
 const errorHandler = require('./middlewares/errorHandler');
 const AppError = require('./utils/AppError');
 
@@ -52,6 +53,7 @@ app.use('/api/v1/export', exportRoutes);
 app.use('/api/v1/insights', insightRoutes);
 app.use('/api/v1/recurring', recurringRoutes);
 app.use('/api/v1/ai', aiRoutes);
+app.use('/api/v1/integrations', integrationRoutes);
 
 // Direct root health shortcut
 app.use('/health', healthRoutes);

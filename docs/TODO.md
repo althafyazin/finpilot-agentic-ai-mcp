@@ -21,7 +21,7 @@ This document serves as the single source of truth for the ongoing engineering, 
 | **Phase 11** | **AI Phase 2: Advanced Tool Calling & Simulation** | **Completed** | Period comparisons, budget simulations, sanitized logging, tests |
 | **Phase 12** | **AI Phase 3: LangGraph Agent Orchestration** | **Completed** | State machines, cyclical execution, multi-step analysis, tests |
 | **Phase 13** | **AI Phase 4: Genuine MCP Client/Server** | **Completed** | Model Context Protocol SDK, protocol transport, tool discovery |
-| **Phase 14** | **AI Phase 5: External Service Integrations** | **Not Started** | Google Calendar reminders, Google Drive reports, OAuth |
+| **Phase 14** | **AI Phase 5: External Service Integrations** | **Completed** | Google Calendar reminders, Google Drive reports, OAuth, AES-256-GCM token encryption, decoupled fallbacks |
 | **Phase 15** | **AI Phase 6: Human Approval & Controlled Write Actions**| **Not Started** | Cryptographic approval tokens, audit trails, budget updates |
 | **Phase 16** | **AI Phase 7: Security, Guardrails & Threat Defense** | **Not Started** | Prompt injection defense, IDOR guards, rate limiting |
 | **Phase 17** | **AI Phase 8: Persistent User Memory & Feedback** | **Not Started** | Savings targets, preference storage, user rating loop |
@@ -230,26 +230,27 @@ This document serves as the single source of truth for the ongoing engineering, 
 ---
 
 ### Phase 14 (AI Phase 5): Useful External Service Integrations
-- **Status**: **Not Started**
+- **Status**: **Completed** (Implementation verified: AES-256-GCM encryption utility, OAuthIntegration model, googleOAuthService with refresh/revoke, calendarService with human confirmation proposal, driveService with multipart upload of CSV from exportService, 2 new tools in aiTools, graph milestone tracking, MCP registration, React badges/prompts in AIChat, 71 total server tests passing)
 - **Objective**: Connect FinanceFlow to external productivity services (Google Calendar, Google Drive) to support meaningful end-to-end financial workflows while ensuring the core application functions completely without external credentials.
 
 #### Tasks:
-- [ ] **Select & Evaluate Integrations**:
+- [x] **Select & Evaluate Integrations**:
   - Google Calendar: Automated creation of monthly financial review reminders.
-  - Google Drive: Automated export and backup of monthly financial summary reports (PDF/CSV).
-- [ ] **Design Secure OAuth 2.0 Token Management**:
-  - Create encrypted user token storage for third-party OAuth tokens.
-  - Support OAuth connection, token refresh, and complete disconnection in user settings.
-- [ ] **Implement Google Calendar Workflow**:
-  - Tool `schedule_financial_review`: Proposes a calendar reminder for budget reviews.
-  - Present user confirmation before adding events to the external calendar.
-- [ ] **Implement Google Drive Workflow**:
-  - Tool `export_report_to_drive`: Generates formatted monthly financial summary and saves to user's Google Drive.
-- [ ] **Decoupled Fallback Design**:
-  - Ensure 100% of core FinanceFlow features continue working when external integrations are unconfigured or disconnected.
-  - Provide clear setup instructions and scope definitions in documentation.
-- [ ] **Automated Mock Testing**:
-  - Add tests with mocked OAuth providers verifying error handling, expired tokens, and payload contracts.
+  - Google Drive: Automated export and backup of monthly financial summary reports (CSV).
+- [x] **Design Secure OAuth 2.0 Token Management**:
+  - Create encrypted user token storage (server/src/utils/encryption.js using AES-256-GCM, server/src/models/OAuthIntegration.js).
+  - Support OAuth connection, token refresh, and complete disconnection in backend controller/routes (/api/v1/integrations/google).
+- [x] **Implement Google Calendar Workflow**:
+  - Tool schedule_financial_review: Proposes a calendar reminder for budget reviews.
+  - Human-in-the-loop confirmation safeguard: returns structured draft proposal when confirmed: false, requiring user confirmation before invoking external Google Calendar API v3.
+- [x] **Implement Google Drive Workflow**:
+  - Tool export_report_to_drive: Generates formatted monthly financial summary via verified exportService.generateFinancialCsv and uploads to user's Google Drive via multipart API v3.
+- [x] **Decoupled Fallback Design**:
+  - Ensure 100% of core FinanceFlow features continue working seamlessly when external integrations are unconfigured or disconnected (zero crashes, graceful guidance).
+  - Register tools 8 & 9 in aiTools.js, financeGraph.js milestones, server/src/mcp/server.js tool definitions, and mcpToolAdapter.js Zod schemas.
+  - Add client API wrapper (client/src/api/integrationApi.js) and UI indicators/suggestions in client/src/components/AIChat.jsx.
+- [x] **Automated Mock Testing**:
+  - Created automated test suite server/src/tests/aiPhase5External.test.js verifying AES-256-GCM encryption/tampering, OAuth model methods, calendar decoupled proposal/scheduling, drive export/upload, tool schemas, MCP registration, and LangGraph agent execution (20 new tests, 71 total passing across all suites).
 
 #### Acceptance Criteria:
 - End-to-end workflow "Schedule my monthly financial review" creates a Google Calendar reminder with user confirmation.

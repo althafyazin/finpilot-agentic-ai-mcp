@@ -6,6 +6,8 @@ const expenseService = require('./expenseService');
 const incomeService = require('./incomeService');
 const budgetService = require('./budgetService');
 const dashboardService = require('./dashboardService');
+const calendarService = require('./calendarService');
+const driveService = require('./driveService');
 
 /**
  * AI Tool Definitions for FinanceFlow.
@@ -534,6 +536,60 @@ function createToolsForUser(userId) {
     }
   );
 
+  // ─── Tool 8: Schedule Monthly Financial Review (Google Calendar) ───
+  const scheduleFinancialReviewTool = tool(
+    async ({ reviewDate, title, durationMinutes, description, confirmed }) => {
+      try {
+        const result = await calendarService.scheduleFinancialReview(userId, {
+          reviewDate,
+          title,
+          durationMinutes,
+          description,
+          confirmed,
+        });
+        return JSON.stringify(result);
+      } catch (error) {
+        return JSON.stringify({ error: error.message });
+      }
+    },
+    {
+      name: 'schedule_financial_review',
+      description: 'Proposes or schedules a monthly financial review reminder on the user\'s Google Calendar. Set confirmed to true ONLY when the user explicitly agrees or asks to schedule the event; otherwise omit or leave false to return a draft proposal for confirmation.',
+      schema: z.object({
+        reviewDate: z.string().optional().describe('Date for the review in YYYY-MM-DD or ISO format (e.g., "2026-11-05"). Defaults to the 1st of next month.'),
+        title: z.string().optional().describe('Title of the calendar event (e.g., "Monthly Financial Review - FinanceFlow").'),
+        durationMinutes: z.number().int().positive().optional().describe('Length of the review meeting in minutes (default: 30).'),
+        description: z.string().optional().describe('Agenda notes or specific financial metrics to review during the session.'),
+        confirmed: z.boolean().optional().describe('True if the user has confirmed scheduling the event on their calendar; false or omitted creates a proposal.'),
+      }),
+    }
+  );
+
+  // ─── Tool 9: Export Financial Report to Google Drive ──────────────
+  const exportReportToDriveTool = tool(
+    async ({ month, year, fileFormat }) => {
+      try {
+        const result = await driveService.exportReportToDrive(userId, {
+          month,
+          year,
+          fileFormat,
+        });
+        return JSON.stringify(result);
+      } catch (error) {
+        return JSON.stringify({ error: error.message });
+      }
+    },
+    {
+      name: 'export_report_to_drive',
+      description: 'Generates a monthly financial summary report (CSV format) and uploads it directly to the user\'s Google Drive account.',
+      schema: z.object({
+        month: z.number().int().min(1).max(12).optional().describe('Month number (1-12) for the export. Defaults to current month.'),
+        year: z.number().int().min(2000).max(2100).optional().describe('Four-digit calendar year (e.g., 2026). Defaults to current year.'),
+        fileFormat: z.enum(['csv']).optional().describe('Export format. Currently supports "csv" (default).'),
+      }),
+    }
+  );
+
   return [
     getExpensesTool,
     getIncomeTool,
@@ -542,6 +598,8 @@ function createToolsForUser(userId) {
     getCategoryBreakdownTool,
     comparePeriodsTool,
     simulateBudgetChangeTool,
+    scheduleFinancialReviewTool,
+    exportReportToDriveTool,
   ];
 }
 

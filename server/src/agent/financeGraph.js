@@ -62,6 +62,10 @@ function getMilestoneDescription(toolName, toolArgs) {
       return `Retrieved category budget targets and utilization`;
     case 'get_category_breakdown':
       return `Analyzed category spending breakdown and trends`;
+    case 'schedule_financial_review':
+      return `Prepared/Scheduled monthly financial review on Google Calendar`;
+    case 'export_report_to_drive':
+      return `Exported monthly financial report to Google Drive`;
     default:
       return `Executed analysis step (${toolName})`;
   }

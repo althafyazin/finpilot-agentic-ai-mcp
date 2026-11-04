@@ -17,7 +17,7 @@ const { createFinanceflowMcpServer } = require('./server');
  */
 async function runStdioServer() {
   const userId = process.env.FINANCEFLOW_USER_ID;
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/financeflow';
+  const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/financeflow';
 
   if (!userId) {
     console.error(

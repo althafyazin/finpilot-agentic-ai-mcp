@@ -37,6 +37,18 @@ const ZOD_SCHEMAS = {
     percentageChange: z.number().min(-100).max(500).optional().describe('Percentage change (e.g. -15 for 15% reduction)'),
     evaluationMonths: z.number().int().min(3).max(12).optional().describe('Historical months to evaluate (3-12)'),
   }),
+  schedule_financial_review: z.object({
+    reviewDate: z.string().optional().describe('Date for the review in YYYY-MM-DD format'),
+    title: z.string().optional().describe('Title of the calendar event'),
+    durationMinutes: z.number().int().positive().optional().describe('Duration in minutes'),
+    description: z.string().optional().describe('Agenda and notes'),
+    confirmed: z.boolean().optional().describe('Whether the user explicitly confirmed scheduling'),
+  }),
+  export_report_to_drive: z.object({
+    month: z.number().int().min(1).max(12).optional().describe('Month number (1-12)'),
+    year: z.number().int().min(2000).max(2100).optional().describe('Four-digit year'),
+    fileFormat: z.enum(['csv']).optional().describe('File format'),
+  }),
 };
 
 /**
