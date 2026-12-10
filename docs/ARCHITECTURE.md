@@ -247,3 +247,56 @@ This application enforces a strict **Modular Layered Architecture** (also known 
 3. **Human-in-the-Loop (HITL) Confirmation**: External write mutations (such as adding events to Google Calendar) never execute blindly. When `confirmed: false` (the default), `calendarService` generates a structured draft proposal asking for user agreement. Only when `confirmed: true` is provided will the external Google Calendar API be invoked.
 4. **AES-256-GCM Cryptographic Storage**: Third-party OAuth access and refresh tokens are encrypted at rest using AES-256-GCM authenticated cipher with 32-byte keys derived from `JWT_SECRET` via `crypto.scryptSync`. Each stored token incorporates an independent 16-byte random IV and 16-byte authentication tag, ensuring confidentiality and detecting tampering.
 5. **Automatic Token Refresh**: The `googleOAuthService` verifies token expiration on every access, automatically exchanging the refresh token for a new access token when expired and updating the encrypted record in MongoDB transparently.
+
+---
+
+## 6. Human-in-the-Loop (HITL) & Controlled Write Actions Layer
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                     Human-in-the-Loop (HITL) Architecture                   │
+│                                                                             │
+│   [ User in Chat UI ]                                                       │
+│            │                                                                │
+│            ▼ (Natural language: "Increase dining budget to $400")           │
+│   [ LangGraph Agent Node ]                                                  │
+│            │                                                                │
+│            ▼ (Calls propose_budget_limit tool)                              │
+│   [ proposalService.proposeBudgetLimit ]                                    │
+│            │                                                                │
+│            ├─► 1. Resolves category & existing budget                       │
+│            ├─► 2. Generates Diff & Financial Impact                         │
+│            ├─► 3. Signs HMAC-SHA256 Token (5-minute TTL)                    │
+│            ├─► 4. Persists ActionProposal (status: "pending")               │
+│            └─► 5. Writes ActionAuditLog (status: "PROPOSED")                │
+│            │                                                                │
+│            ▼ (Returns structured proposal card payload)                     │
+│   [ ActionProposalCard in AIChat.jsx ]                                      │
+│            │                                                                │
+│            ├──► User clicks "Approve & Apply"                               │
+│            │         │                                                      │
+│            │         ▼ (POST /api/v1/ai/action/execute)                     │
+│            │   [ actionController.executeAction ]                           │
+│            │         ├─► Validates token signature & expiration             │
+│            │         ├─► Validates user ownership (IDOR defense)            │
+│            │         ├─► Enforces one-time execution (Replay prevention)    │
+│            │         ├─► Calls verified domain service (budgetService)      │
+│            │         ├─► Updates ActionProposal (status: "executed")        │
+│            │         └─► Writes ActionAuditLog (status: "EXECUTED")         │
+│            │                                                                │
+│            └──► User clicks "Reject"                                        │
+│                      │                                                      │
+│                      ▼ (POST /api/v1/ai/action/reject)                      │
+│                [ actionController.rejectAction ]                            │
+│                      ├─► Updates ActionProposal (status: "rejected")        │
+│                      └─► Writes ActionAuditLog (status: "REJECTED")         │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Core Security Invariants for Controlled Actions
+1. **Zero Autonomous Database Mutations**: The LLM possesses zero autonomous write privileges. All database writes for budgets and categories must transition through a signed proposal awaiting explicit human approval.
+2. **Cryptographic Token Integrity**: Proposals are bound to HMAC-SHA256 tokens derived from `JWT_SECRET`. Tampering with any payload parameter, user ID, or proposal ID invalidates the signature via constant-time verification (`crypto.timingSafeEqual`).
+3. **Strict 5-Minute TTL Lifespan**: Proposals automatically expire after 300 seconds. Expired tokens cannot be executed and will transition to status `expired`.
+4. **Multi-Tenant Ownership Invariant**: Proposals can only be approved by the user who owns them (`req.user._id === proposal.user`). Cross-user approvals (IDOR) are strictly rejected with HTTP 403 Forbidden.
+5. **Replay & Concurrency Prevention**: Once executed or rejected, a proposal cannot be re-executed. Status checks prevent duplicate executions.
+6. **Immutable Audit Trail**: Every proposed, executed, rejected, or failed action generates an immutable `ActionAuditLog` record containing before/after diffs, timestamp, IP address, and client user-agent.

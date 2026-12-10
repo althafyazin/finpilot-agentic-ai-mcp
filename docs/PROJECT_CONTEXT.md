@@ -88,7 +88,7 @@ money-management-app/
 - [x] **Phase 12 (AI Phase 3): LangGraph Agent Orchestration** (State machines, multi-step planning)
 - [x] **Phase 13 (AI Phase 4): Genuine MCP Client/Server** (Model Context Protocol SDK integration)
 - [x] **Phase 14 (AI Phase 5): Useful External Service Integrations** (Google Calendar, Google Drive, AES-256-GCM OAuth Token Encryption, Decoupled Fallbacks)
-- [ ] **Phase 15 (AI Phase 6): Human Approval & Controlled Write Actions** (Cryptographic HITL tokens)
+- [x] **Phase 15 (AI Phase 6): Human-in-the-Loop & Controlled Write Actions** (Cryptographic proposal tokens, ActionProposalCard UI, Audit trail, IDOR & replay defense)
 - [ ] **Phase 16 (AI Phase 7): Comprehensive Security & Guardrails** (Prompt injection, IDOR defenses)
 - [ ] **Phase 17 (AI Phase 8): Persistent Memory & Feedback Loop** (User preferences, rating system)
 - [ ] **Phase 18 (AI Phase 9): Evaluation Suite & Observability** (Golden evals, accuracy benchmarking)

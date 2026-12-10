@@ -8,6 +8,7 @@ const budgetService = require('./budgetService');
 const dashboardService = require('./dashboardService');
 const calendarService = require('./calendarService');
 const driveService = require('./driveService');
+const proposalService = require('./proposalService');
 
 /**
  * AI Tool Definitions for FinanceFlow.
@@ -590,6 +591,62 @@ function createToolsForUser(userId) {
     }
   );
 
+    // ─── Tool 10: Propose Budget Limit Adjustment (Human-in-the-Loop) ───
+  const proposeBudgetLimitTool = tool(
+    async ({ categoryName, amountLimit, month, year }) => {
+      try {
+        const result = await proposalService.proposeBudgetLimit(userId, {
+          categoryName,
+          amountLimit,
+          month,
+          year,
+        });
+        return JSON.stringify(result);
+      } catch (error) {
+        return JSON.stringify({ error: error.message });
+      }
+    },
+    {
+      name: 'propose_budget_limit',
+      description:
+        'Proposes setting or adjusting a monthly budget limit for an expense category. Does NOT mutate the budget directly; creates a cryptographically signed proposal awaiting explicit user confirmation.',
+      schema: z.object({
+        categoryName: z.string().describe('The expense category to budget (e.g., "Dining Out", "Groceries", "Entertainment").'),
+        amountLimit: z.number().positive().describe('The proposed budget limit in dollars/currency (must be positive).'),
+        month: z.number().int().min(1).max(12).optional().describe('Target month number (1-12). Defaults to current month.'),
+        year: z.number().int().min(2000).max(2100).optional().describe('Target four-digit year (e.g., 2026). Defaults to current year.'),
+      }),
+    }
+  );
+
+  // ─── Tool 11: Propose Category Creation (Human-in-the-Loop) ─────────
+  const proposeCategoryCreationTool = tool(
+    async ({ name, type, color, icon }) => {
+      try {
+        const result = await proposalService.proposeCategoryCreation(userId, {
+          name,
+          type,
+          color,
+          icon,
+        });
+        return JSON.stringify(result);
+      } catch (error) {
+        return JSON.stringify({ error: error.message });
+      }
+    },
+    {
+      name: 'propose_category_creation',
+      description:
+        'Proposes creating a new custom expense or income category. Does NOT mutate categories directly; creates a cryptographically signed proposal awaiting explicit user confirmation.',
+      schema: z.object({
+        name: z.string().describe('The name of the new category to create (e.g., "Freelance Design", "Pet Care").'),
+        type: z.enum(['expense', 'income']).describe('The category type: "expense" or "income".'),
+        color: z.string().optional().describe('Optional hex color code for the category badge (e.g., "#10B981").'),
+        icon: z.string().optional().describe('Optional icon identifier for the category (e.g., "shopping-bag", "dollar-sign", "tag").'),
+      }),
+    }
+  );
+
   return [
     getExpensesTool,
     getIncomeTool,
@@ -600,6 +657,8 @@ function createToolsForUser(userId) {
     simulateBudgetChangeTool,
     scheduleFinancialReviewTool,
     exportReportToDriveTool,
+    proposeBudgetLimitTool,
+    proposeCategoryCreationTool,
   ];
 }
 

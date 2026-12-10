@@ -22,7 +22,7 @@ This document serves as the single source of truth for the ongoing engineering, 
 | **Phase 12** | **AI Phase 3: LangGraph Agent Orchestration** | **Completed** | State machines, cyclical execution, multi-step analysis, tests |
 | **Phase 13** | **AI Phase 4: Genuine MCP Client/Server** | **Completed** | Model Context Protocol SDK, protocol transport, tool discovery |
 | **Phase 14** | **AI Phase 5: External Service Integrations** | **Completed** | Google Calendar reminders, Google Drive reports, OAuth, AES-256-GCM token encryption, decoupled fallbacks |
-| **Phase 15** | **AI Phase 6: Human Approval & Controlled Write Actions**| **Not Started** | Cryptographic approval tokens, audit trails, budget updates |
+| **Phase 15** | **AI Phase 6: Human Approval & Controlled Write Actions**| **Completed** | Cryptographic approval tokens, audit trails, budget updates, HITL approval UI |
 | **Phase 16** | **AI Phase 7: Security, Guardrails & Threat Defense** | **Not Started** | Prompt injection defense, IDOR guards, rate limiting |
 | **Phase 17** | **AI Phase 8: Persistent User Memory & Feedback** | **Not Started** | Savings targets, preference storage, user rating loop |
 | **Phase 18** | **AI Phase 9: Evaluation Suite & Observability** | **Not Started** | Golden evals, accuracy benchmarking, Langfuse traces |
@@ -261,35 +261,28 @@ This document serves as the single source of truth for the ongoing engineering, 
 ---
 
 ### Phase 15 (AI Phase 6): Human-in-the-Loop & Controlled Write Actions
-- **Status**: **Not Started**
+- **Status**: **Completed** (Implementation verified: HMAC-SHA256 proposal tokens with 5-min TTL, ActionProposal & ActionAuditLog models, proposalService with proposeBudgetLimit & proposeCategoryCreation, executeProposal with replay & IDOR defense, /api/v1/ai/action routes, ActionProposalCard.jsx interactive UI in AIChat, 91 total server tests passing)
 - **Objective**: Enable the AI agent to propose and execute controlled financial modifications (such as budget limits and new categories) through an explicit, cryptographically secured Human-in-the-Loop (HITL) approval workflow.
 
 #### Tasks:
-- [ ] **Define Permitted Controlled Actions**:
-  - `create_budget`: Propose setting a new budget target for a category.
-  - `update_budget_limit`: Propose adjusting an existing budget limit.
-  - `create_category`: Propose creating a new custom expense or income category.
+- [x] **Define Permitted Controlled Actions**:
+  - `propose_budget_limit`: Propose creating or updating a budget limit for a category with before/after diff.
+  - `propose_category_creation`: Propose creating a new custom expense or income category.
   - *Explicit Non-Goals*: Financial transfers, debit transactions, or account deletions are strictly prohibited.
-- [ ] **Implement Cryptographic Proposal Engine**:
-  - Generate temporary, signed Proposal tokens containing: `actionType`, `targetId`, `parameters`, `userId`, `timestamp`, `expiresAt` (5-minute TTL).
-  - Store pending proposals in a short-lived cache or database collection.
-- [ ] **Build Interactive Approval UI in `AIChat.jsx`**:
-  - Render an `ActionProposalCard` showing: action description, previous value, proposed value, projected financial impact, and explicit "Approve" / "Reject" buttons.
-- [ ] **Implement Action Execution Endpoint (`POST /api/v1/ai/action/execute`)**:
-  - Re-verify user authentication, token signature, expiration, and current entity state before mutating database.
-  - Execute modification via existing services (`budgetService`, `categoryService`).
-- [ ] **Audit Trail Logging**:
-  - Record an immutable audit log for every proposed, approved, and rejected action with user ID, timestamp, and payload diff.
-- [ ] **Automated Security & Lifecycle Testing**:
-  - Add tests verifying rejection of expired tokens, tampered parameters, and cross-user approvals.
-
-#### Acceptance Criteria:
-- The LLM cannot perform database write actions autonomously; all writes require explicit user approval.
-- Proposal tokens cannot be reused, modified, or approved by another user.
-- Approved actions successfully update database records through validated services.
-- Every executed action creates a complete, inspectable audit log.
-
----
+- [x] **Implement Cryptographic Proposal Engine**:
+  - Created `server/src/utils/proposalToken.js` generating HMAC-SHA256 signed proposal tokens binding `proposalId`, `userId`, `actionType`, deterministic `paramsHash`, and 5-minute TTL.
+  - Stored pending proposals in `server/src/models/ActionProposal.js` with status `pending`, `approved`, `rejected`, `expired`, `executed`.
+- [x] **Build Interactive Approval UI in `AIChat.jsx`**:
+  - Created `client/src/components/ActionProposalCard.jsx` showing action type, before/after diff, financial impact, live 5-minute countdown, and "Approve & Apply" / "Reject" buttons.
+  - Updated `client/src/components/AIChat.jsx` to parse proposal evidence and render the proposal card inline.
+- [x] **Implement Action Execution Endpoint (`POST /api/v1/ai/action/execute`)**:
+  - Re-verifies user authentication, cryptographic token signature, 5-minute TTL, and ownership (IDOR defense).
+  - Replay prevention: rejects already executed or rejected proposals.
+  - Executes modification via existing verified services (`budgetService.createOrUpdateBudget`, `categoryService.createCustomCategory`).
+- [x] **Audit Trail Logging**:
+  - Created `server/src/models/ActionAuditLog.js` recording an immutable audit trail (`PROPOSED`, `APPROVED`, `REJECTED`, `EXECUTED`, `FAILED`) with user ID, proposal ref, diff, IP address, and user agent.
+- [x] **Automated Security & Lifecycle Testing**:
+  - Created `server/src/tests/aiPhase6Hitl.test.js` covering cryptographic token security, tampering detection, TTL expiration, IDOR prevention, replay prevention, real service execution, and LangGraph agent execution (20 new tests, 91 total server tests passing).
 
 ### Phase 16 (AI Phase 7): Comprehensive Security, Guardrails & Threat Defense
 - **Status**: **Not Started**

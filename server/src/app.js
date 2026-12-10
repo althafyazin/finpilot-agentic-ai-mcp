@@ -27,7 +27,27 @@ app.use(helmet());
 // 2. CORS Middleware configuration
 app.use(
   cors({
-    origin: config.clientUrl,
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, curl, or Postman)
+      if (!origin) return callback(null, true);
+
+      try {
+        const url = new URL(origin);
+        if (
+          origin === config.clientUrl ||
+          origin === 'http://localhost:5173' ||
+          origin === 'http://localhost:3000' ||
+          url.hostname.endsWith('vercel.app')
+        ) {
+          return callback(null, true);
+        }
+      } catch (err) {
+        // Fallback check if URL parsing fails
+        if (origin === config.clientUrl) return callback(null, true);
+      }
+
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
     credentials: true,
   })
 );

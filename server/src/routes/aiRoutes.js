@@ -1,5 +1,6 @@
 const express = require('express');
 const { chat } = require('../controllers/aiController');
+const actionRoutes = require('./actionRoutes');
 const { protect } = require('../middlewares/authMiddleware');
 
 const router = express.Router();
@@ -15,5 +16,8 @@ router.use(protect);
  * @access  Private (Protected)
  */
 router.post('/chat', chat);
+
+// Human-in-the-Loop (HITL) Action execution & proposal endpoints
+router.use('/action', actionRoutes);
 
 module.exports = router;

@@ -66,6 +66,10 @@ function getMilestoneDescription(toolName, toolArgs) {
       return `Prepared/Scheduled monthly financial review on Google Calendar`;
     case 'export_report_to_drive':
       return `Exported monthly financial report to Google Drive`;
+    case 'propose_budget_limit':
+      return `Prepared budget limit proposal for ${toolArgs?.categoryName || 'category'} (awaiting user approval)`;
+    case 'propose_category_creation':
+      return `Prepared custom category proposal for ${toolArgs?.name || 'category'} (awaiting user approval)`;
     default:
       return `Executed analysis step (${toolName})`;
   }

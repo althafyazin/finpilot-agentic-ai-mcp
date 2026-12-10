@@ -49,6 +49,18 @@ const ZOD_SCHEMAS = {
     year: z.number().int().min(2000).max(2100).optional().describe('Four-digit year'),
     fileFormat: z.enum(['csv']).optional().describe('File format'),
   }),
+  propose_budget_limit: z.object({
+    categoryName: z.string().describe('Category name to budget'),
+    amountLimit: z.number().positive().describe('Proposed monthly budget limit'),
+    month: z.number().int().min(1).max(12).optional().describe('Target month number (1-12)'),
+    year: z.number().int().min(2000).max(2100).optional().describe('Target four-digit year'),
+  }),
+  propose_category_creation: z.object({
+    name: z.string().describe('New category name'),
+    type: z.enum(['expense', 'income']).describe('Category type'),
+    color: z.string().optional().describe('Hex color code'),
+    icon: z.string().optional().describe('Icon identifier'),
+  }),
 };
 
 /**

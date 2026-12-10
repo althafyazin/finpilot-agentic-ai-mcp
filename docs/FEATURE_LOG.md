@@ -63,6 +63,16 @@
   - Added frontend integration badges and suggested action prompts in client/src/components/AIChat.jsx.
   - Created automated test suite server/src/tests/aiPhase5External.test.js covering encryption, tampering detection, model expiration, decoupled fallbacks, calendar proposal/scheduling, drive upload, tool schemas, and LangGraph multi-step execution (all 71 server tests passing).
 
+- [x] **Phase 15: Agentic AI Integration — Phase 6: Human-in-the-Loop & Controlled Write Actions** (2026-11-04)
+  - Designed and implemented HMAC-SHA256 signed proposal tokens (`server/src/utils/proposalToken.js`) with 5-minute TTL, binding proposal ID, user ID, action type, and parameter hashes to detect tampering and prevent cross-user IDOR.
+  - Created `ActionProposal` and `ActionAuditLog` Mongoose schemas (`server/src/models/ActionProposal.js`, `server/src/models/ActionAuditLog.js`) establishing an immutable audit history with before/after state diffs.
+  - Built `proposalService.js` implementing `proposeBudgetLimit`, `proposeCategoryCreation`, `executeProposal`, and `rejectProposal` with atomic state transitions and replay protection.
+  - Dispatched approved actions strictly to verified domain services (`budgetService`, `categoryService`), guaranteeing zero business logic duplication.
+  - Registered Tool 10 (`propose_budget_limit`) and Tool 11 (`propose_category_creation`) across `aiTools.js`, `financeGraph.js` milestones, and MCP server (`server/src/mcp/server.js`).
+  - Built action controller and endpoints (`/api/v1/ai/action/execute`, `/api/v1/ai/action/reject`, `/api/v1/ai/action/pending`, `/api/v1/ai/action/audit`).
+  - Created `ActionProposalCard.jsx` and updated `AIChat.jsx` with visual before/after diffs, financial impact pills, live countdown timers, and one-click Approve/Reject controls.
+  - Created test suite `server/src/tests/aiPhase6Hitl.test.js` verifying token cryptography, tampering detection, TTL bounds, IDOR prevention, replay protection, and graph execution (all 91 server tests passing).
+
 ## Completed Milestones Summary
 🎉 **Full-Stack Enterprise Money Management Application with Agentic AI Assistant (FinanceFlow)**
 - Phase 1: Core Express Infrastructure & Health System
@@ -79,3 +89,4 @@
 - Phase 12: Agentic AI Integration Phase 3 (LangGraph Multi-Step State Machine & Trajectory Tracking)
 - Phase 13: Agentic AI Integration Phase 4 (Genuine Model Context Protocol (MCP) Client/Server Architecture)
 - Phase 14: Agentic AI Integration Phase 5 (Useful External Service Integrations: Google Calendar & Google Drive)
+- Phase 15: Agentic AI Integration Phase 6 (Human-in-the-Loop & Controlled Write Actions: Budget & Category Proposals, Cryptographic Tokens, Audit Trail)

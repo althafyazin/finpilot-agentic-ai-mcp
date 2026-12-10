@@ -100,6 +100,8 @@ Standard Error Response Structure:
 7. `simulate_budget_change`: Evaluates historical breach compliance (3–12 months) and projected annual savings/deficits for what-if budget limit adjustments.
 8. `schedule_financial_review`: Proposes (confirmed: false) or schedules (confirmed: true) a monthly financial review reminder on Google Calendar with human confirmation guard.
 9. `export_report_to_drive`: Generates a monthly financial summary CSV via exportService and uploads to user's Google Drive via multipart API v3.
+10. `propose_budget_limit`: Proposes setting or adjusting a monthly category budget limit; generates a cryptographically signed proposal awaiting explicit user confirmation.
+11. `propose_category_creation`: Proposes creating a new custom expense or income category; generates a signed proposal awaiting explicit user confirmation.
 
 ---
 
@@ -137,6 +139,8 @@ FinanceFlow implements the official **Model Context Protocol (MCP)** specificati
 | `financeflow_simulate_budget` | Historical compliance & projected annual savings | `categoryName` (plus `proposedAmountLimit` or `percentageChange`) |
 | `financeflow_schedule_financial_review` | Proposes or schedules budget review on Google Calendar | None (`reviewDate`, `title`, `durationMinutes`, `confirmed` optional) |
 | `financeflow_export_report_to_drive` | Exports financial CSV to Google Drive | None (`month`, `year`, `fileFormat` optional) |
+| `financeflow_propose_budget_limit` | Proposes setting or adjusting a category budget limit | `categoryName`, `amountLimit` (`month`, `year` optional) |
+| `financeflow_propose_category_creation` | Proposes creating a new custom category | `name`, `type` (`color`, `icon` optional) |
 
 ### Supported Transports & Authentication Scoping
 1. **InMemoryTransport**: Used for internal LangGraph execution. Eliminates network/IPC serialization overhead while maintaining 100% MCP protocol compliance.
@@ -185,3 +189,22 @@ Base URL: `/api/v1/integrations/google` (All endpoints require `Authorization: B
   - **Response (200)**: `{ "success": true, "message": "Google integration successfully connected", "data": { "accountEmail": "user@gmail.com" } }`
 - `POST /disconnect`: Revokes Google access/refresh tokens and deletes OAuth integration record from database.
   - **Response (200)**: `{ "success": true, "message": "Google integration disconnected and tokens revoked" }`
+
+---
+
+## 11. Human-in-the-Loop (HITL) Action Proposals & Audit Endpoints
+
+Base URL: `/api/v1/ai/action` (All endpoints require `Authorization: Bearer <token>`).
+
+### Endpoints
+- `POST /execute`: Executes an approved action proposal using a cryptographically signed proposal token.
+  - **Request**: `{ "proposalId": "60d5ec...", "token": "payload.signature" }`
+  - **Response (200)**: `{ "success": true, "message": "Proposal successfully approved and executed.", "data": { "proposalId": "...", "actionType": "UPDATE_BUDGET_LIMIT", "result": { ... }, "auditLogId": "..." } }`
+- `POST /reject`: Explicitly rejects an active pending proposal.
+  - **Request**: `{ "proposalId": "60d5ec...", "token": "payload.signature", "reason": "User rejected" }`
+  - **Response (200)**: `{ "success": true, "message": "Proposal was rejected.", "data": { "proposalId": "...", "status": "rejected" } }`
+- `GET /pending`: Retrieves active, unexpired pending proposals for the authenticated user.
+  - **Response (200)**: `{ "success": true, "data": [ ... ] }`
+- `GET /audit`: Retrieves paginated action audit log history for the authenticated user.
+  - **Query Params**: `?page=1&limit=20`
+  - **Response (200)**: `{ "success": true, "data": { "logs": [ ... ], "pagination": { "page": 1, "limit": 20, "total": 5, "totalPages": 1 } } }`

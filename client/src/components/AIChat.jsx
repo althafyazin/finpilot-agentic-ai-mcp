@@ -11,6 +11,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import aiApi from '../api/aiApi';
+import ActionProposalCard from './ActionProposalCard';
 
 /**
  * AI Chat Panel — Floating chat assistant for FinanceFlow.
@@ -30,6 +31,7 @@ const SUGGESTED_PROMPTS = [
   'Compare this month to last month',
   'What are my top expense categories?',
   'Schedule my monthly financial review',
+  'Propose setting a $400 Dining Out budget',
 ];
 
 const AIChat = () => {
@@ -77,6 +79,7 @@ const AIChat = () => {
         content: payload.response || response.response || 'I could not generate a response.',
         toolsUsed: payload.toolsUsed || response.toolsUsed || [],
         stepsTaken: payload.stepsTaken || [],
+        evidence: payload.evidence || response.evidence || {},
       };
       setMessages((prev) => [...prev, aiResponse]);
     } catch (error) {
@@ -109,6 +112,8 @@ const AIChat = () => {
     simulate_budget_change: 'Budget Simulation',
     schedule_financial_review: 'Google Calendar',
     export_report_to_drive: 'Google Drive',
+    propose_budget_limit: 'Budget Proposal',
+    propose_category_creation: 'Category Proposal',
   };
 
   return (
@@ -196,6 +201,12 @@ const AIChat = () => {
                         ))}
                       </div>
                     </div>
+                  )}
+                  {/* Action Proposal Card (Human-in-the-Loop) */}
+                  {msg.evidence && (msg.evidence.propose_budget_limit?.status === 'proposal_created' || msg.evidence.propose_category_creation?.status === 'proposal_created') && (
+                    <ActionProposalCard
+                      proposal={msg.evidence.propose_budget_limit?.status === 'proposal_created' ? msg.evidence.propose_budget_limit : msg.evidence.propose_category_creation}
+                    />
                   )}
 
                   {/* Tools Used Badge */}

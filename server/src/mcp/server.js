@@ -208,6 +208,61 @@ const MCP_TOOL_DEFINITIONS = [
       },
     },
   },
+  {
+    name: 'financeflow_propose_budget_limit',
+    description:
+      'Proposes setting or adjusting a monthly category budget limit. Creates a cryptographically signed proposal awaiting explicit user confirmation before applying changes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        categoryName: {
+          type: 'string',
+          description: 'Category name to budget (e.g., "Dining Out", "Groceries").',
+        },
+        amountLimit: {
+          type: 'number',
+          description: 'Proposed monthly budget limit amount in dollars.',
+        },
+        month: {
+          type: 'number',
+          description: 'Target month (1-12). Defaults to current month.',
+        },
+        year: {
+          type: 'number',
+          description: 'Target four-digit year (e.g., 2026). Defaults to current year.',
+        },
+      },
+      required: ['categoryName', 'amountLimit'],
+    },
+  },
+  {
+    name: 'financeflow_propose_category_creation',
+    description:
+      'Proposes creating a new custom expense or income category. Creates a cryptographically signed proposal awaiting explicit user confirmation before applying changes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          description: 'New category name (e.g., "Freelance Design", "Pet Care").',
+        },
+        type: {
+          type: 'string',
+          enum: ['expense', 'income'],
+          description: 'Category type.',
+        },
+        color: {
+          type: 'string',
+          description: 'Hex color code for category badge (e.g., "#10B981").',
+        },
+        icon: {
+          type: 'string',
+          description: 'Icon identifier name (e.g., "tag", "shopping-bag").',
+        },
+      },
+      required: ['name', 'type'],
+    },
+  },
 ];
 
 /**
@@ -224,6 +279,8 @@ function normalizeToolName(toolName) {
   if (unprefixed === 'simulate_budget') return 'simulate_budget_change';
   if (unprefixed === 'schedule_review') return 'schedule_financial_review';
   if (unprefixed === 'export_to_drive') return 'export_report_to_drive';
+  if (unprefixed === 'propose_budget') return 'propose_budget_limit';
+  if (unprefixed === 'propose_category') return 'propose_category_creation';
   return unprefixed;
 }
 
