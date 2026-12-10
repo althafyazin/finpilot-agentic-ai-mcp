@@ -8,34 +8,47 @@ const Navbar = ({ pageTitle = 'Dashboard', onMenuToggle }) => {
   const { user } = useAuth();
 
   return (
-    <header className="h-16 bg-white dark:bg-slate-800 border-b border-gray-100 dark:border-slate-700/60 flex items-center justify-between px-4 md:px-6 sticky top-0 z-30">
+    <header className="h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between px-4 md:px-8 sticky top-0 z-30">
       <div className="flex items-center gap-3">
-        {/* Hamburger — mobile only */}
         <button
           onClick={onMenuToggle}
-          className="md:hidden p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-700 transition-colors"
+          className="md:hidden p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
           aria-label="Open navigation menu"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <h1 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white tracking-tight">{pageTitle}</h1>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="hidden sm:inline text-slate-400 dark:text-slate-500 font-medium">
+            FinanceFlow
+          </span>
+          <span className="hidden sm:inline text-slate-300 dark:text-slate-700">/</span>
+          <h1 className="text-base md:text-[17px] font-semibold text-slate-900 dark:text-white tracking-tight">
+            {pageTitle}
+          </h1>
+        </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        {/* Dark / Light Mode Toggle */}
+      <div className="flex items-center gap-2.5">
+        {/* Currency Pill */}
+        <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          {user?.currency || 'USD'}
+        </span>
+
+        {/* Theme Switcher */}
         <button
           onClick={toggleTheme}
-          className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-700 transition-colors"
+          className="p-2 rounded-lg border border-slate-200/80 dark:border-slate-800 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
           title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
+          aria-label="Toggle color theme"
         >
-          {theme === 'dark' ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+          {theme === 'dark' ? (
+            <Sun className="w-4 h-4 text-amber-400" />
+          ) : (
+            <Moon className="w-4 h-4" />
+          )}
         </button>
-
-        {/* Currency Badge */}
-        <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-300">
-          {user?.currency || 'INR'}
-        </span>
       </div>
     </header>
   );

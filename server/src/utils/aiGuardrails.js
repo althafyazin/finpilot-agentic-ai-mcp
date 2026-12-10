@@ -144,11 +144,15 @@ function analyzeThreatSignals(message) {
  *
  * @template T
  * @param {Promise<T>} promise
- * @param {number} [timeoutMs=15000]
- * @param {string} [timeoutMessage='AI request timed out. Please try again.']
+ * @param {number} [timeoutMs=90000]
+ * @param {string} [timeoutMessage]
  * @returns {Promise<T>}
  */
-function withTimeout(promise, timeoutMs = 15000, timeoutMessage = 'AI request timed out after 15 seconds. Please try a simpler query.') {
+function withTimeout(
+  promise,
+  timeoutMs = 90000,
+  timeoutMessage = `AI request timed out after ${Math.round(timeoutMs / 1000)} seconds. Please try a simpler query`
+) {
   let timerId;
   const timeoutPromise = new Promise((_, reject) => {
     timerId = setTimeout(() => {

@@ -1,11 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { Repeat, Plus, Trash2, Calendar, RefreshCw, CheckCircle2, Clock, Tag, AlertCircle } from 'lucide-react';
+import {
+  Repeat,
+  Plus,
+  Trash2,
+  Calendar,
+  RefreshCw,
+  CheckCircle2,
+  Clock,
+  Tag,
+  AlertCircle,
+} from 'lucide-react';
 import { recurringApi } from '../api/recurringApi';
 import categoryApi from '../api/categoryApi';
+import { useAuth } from '../context/AuthContext';
+import { formatCurrency, formatShortDate } from '../utils/formatters';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import Modal from '../components/common/Modal';
 
+const inputClass =
+  'w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-colors';
+
+const labelClass =
+  'block text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5';
+
 const Recurring = () => {
+  const { user } = useAuth();
+  const currency = user?.currency || 'USD';
+
   const [recurringList, setRecurringList] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +86,6 @@ const Recurring = () => {
 
   const filteredCategories = categories.filter((c) => c.type === formData.type);
 
-  // Auto-select first category when modal opens or type changes
   useEffect(() => {
     if (isModalOpen) {
       const available = filteredCategories.length > 0 ? filteredCategories : categories;
@@ -81,7 +101,7 @@ const Recurring = () => {
   const handleOpenModal = () => {
     setModalError('');
     const available = filteredCategories.length > 0 ? filteredCategories : categories;
-    const initialCatId = available.length > 0 ? (available[0]._id || available[0].id) : '';
+    const initialCatId = available.length > 0 ? available[0]._id || available[0].id : '';
     setFormData({
       title: '',
       amount: '',
@@ -110,15 +130,6 @@ const Recurring = () => {
         amount: parseFloat(formData.amount),
       });
       setIsModalOpen(false);
-      setFormData({
-        title: '',
-        amount: '',
-        type: 'expense',
-        category: '',
-        frequency: 'monthly',
-        nextDueDate: new Date().toISOString().split('T')[0],
-        description: '',
-      });
       await recurringApi.processDue();
       fetchRecurring();
     } catch (err) {
@@ -143,7 +154,6 @@ const Recurring = () => {
     try {
       setProcessing(true);
       const result = await recurringApi.processDue();
-      // result = { processedCount, records }
       setProcessResult(result);
       await fetchRecurring();
     } catch (err) {
@@ -162,32 +172,30 @@ const Recurring = () => {
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Top Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+    <div className="space-y-5 animate-fade-in">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Repeat className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-            Recurring Transactions
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+            Recurring Schedules
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Automate your recurring bills, subscriptions, and income schedules.
+          <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Automate recurring subscriptions, bills, and predictable income streams.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <button
             onClick={handleProcessDue}
             disabled={processing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm rounded-xl transition shadow-sm disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs rounded-lg transition-colors disabled:opacity-50"
           >
-            <RefreshCw className={`w-4 h-4 ${processing ? 'animate-spin' : ''}`} />
-            {processing ? 'Processing...' : 'Process Due Transactions'}
+            <RefreshCw className={`w-3.5 h-3.5 ${processing ? 'animate-spin' : ''}`} />
+            {processing ? 'Processing...' : 'Process Due'}
           </button>
 
           <button
             onClick={handleOpenModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-xl transition shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-medium text-xs rounded-lg transition-colors shadow-sm"
           >
             <Plus className="w-4 h-4" />
             Add Template
@@ -195,83 +203,90 @@ const Recurring = () => {
         </div>
       </div>
 
-      {/* Process Notification Result Banner */}
       {processResult && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-300 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>
               {processResult.processedCount > 0
-                ? `Successfully generated ${processResult.processedCount} transaction record(s)!`
-                : 'All recurring transactions are up to date.'}
+                ? `Generated ${processResult.processedCount} scheduled transaction record(s).`
+                : 'All recurring schedules are up to date.'}
             </span>
           </div>
-          <button onClick={() => setProcessResult(null)} className="text-xs text-emerald-600 hover:underline">
+          <button
+            onClick={() => setProcessResult(null)}
+            className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+          >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Cards Grid of Recurring Templates */}
       {recurringList.length === 0 ? (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700">
-          <Repeat className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200">No Recurring Transactions Set Up</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1 mb-6">
-            Add recurring subscriptions, monthly rent, or automatic salaries to track your automated cashflow.
+        <div className="bg-white dark:bg-slate-900 rounded-xl p-12 text-center border border-slate-200/80 dark:border-slate-800">
+          <Repeat className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
+          <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+            No Recurring Templates Configured
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1 mb-5">
+            Add recurring subscriptions, rent, or salary templates to automate ledger entries.
           </p>
           <button
             onClick={handleOpenModal}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-xl transition"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-medium text-xs rounded-lg transition-colors"
           >
-            <Plus className="w-4 h-4" /> Create First Recurring Template
+            <Plus className="w-4 h-4" /> Create First Template
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {recurringList.map((item) => (
             <div
               key={item._id}
-              className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700/70 shadow-sm flex flex-col justify-between hover:shadow-md transition"
+              className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-start justify-between mb-3">
                   <span
-                    className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider border ${
                       item.type === 'income'
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
-                        : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
+                        : 'bg-rose-50 text-rose-700 border-rose-200/70 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20'
                     }`}
                   >
-                    {item.type} • {item.frequency}
+                    {item.type} · {item.frequency}
                   </span>
                   <button
                     onClick={() => handleDelete(item._id)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
                     title="Delete template"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                <h3 className="font-bold text-slate-900 dark:text-white text-lg">{item.title}</h3>
-                <p className="text-2xl font-black text-slate-800 dark:text-slate-100 my-2">
-                  ${item.amount.toFixed(2)}
+                <h3 className="font-semibold text-slate-900 dark:text-white text-base">
+                  {item.title}
+                </h3>
+                <p className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 my-2">
+                  {formatCurrency(item.amount, currency)}
                 </p>
 
-                <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+                <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <Tag className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Category: {item.category?.name || 'Uncategorized'}</span>
+                    <span>{item.category?.name || 'Uncategorized'}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Calendar className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Next Due: {new Date(item.nextDueDate).toLocaleDateString()}</span>
+                    <span className="tabular-nums">Next Due: {formatShortDate(item.nextDueDate)}</span>
                   </div>
                   {item.lastProcessedDate && (
                     <div className="flex items-center gap-2 text-[11px]">
                       <Clock className="w-3 h-3 text-slate-400" />
-                      <span>Last generated: {new Date(item.lastProcessedDate).toLocaleDateString()}</span>
+                      <span className="tabular-nums">
+                        Last posted: {formatShortDate(item.lastProcessedDate)}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -281,22 +296,26 @@ const Recurring = () => {
         </div>
       )}
 
-      {/* Add Recurring Template Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Add Recurring Transaction Template">
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Add Recurring Template"
+        subtitle="Automatically generate transactions on your chosen schedule."
+      >
         <form onSubmit={handleCreate} className="space-y-4">
           {modalError && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center gap-2">
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{modalError}</span>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Type</label>
+            <label className={labelClass}>Type</label>
             <select
               value={formData.type}
               onChange={(e) => setFormData({ ...formData, type: e.target.value, category: '' })}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200"
+              className={inputClass}
             >
               <option value="expense">Expense</option>
               <option value="income">Income</option>
@@ -304,20 +323,20 @@ const Recurring = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Title</label>
+            <label className={labelClass}>Title</label>
             <input
               type="text"
               required
               placeholder="e.g. Netflix Subscription, Apartment Rent"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Amount ($)</label>
+              <label className={labelClass}>Amount ({currency})</label>
               <input
                 type="number"
                 step="0.01"
@@ -325,15 +344,15 @@ const Recurring = () => {
                 placeholder="0.00"
                 value={formData.amount}
                 onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200"
+                className={`${inputClass} tabular-nums font-mono`}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Frequency</label>
+              <label className={labelClass}>Frequency</label>
               <select
                 value={formData.frequency}
                 onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200"
+                className={inputClass}
               >
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
@@ -344,12 +363,12 @@ const Recurring = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Category</label>
+            <label className={labelClass}>Category</label>
             <select
               required
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200"
+              className={inputClass}
             >
               {(filteredCategories.length > 0 ? filteredCategories : categories).map((c) => (
                 <option key={c._id || c.id} value={c._id || c.id}>
@@ -360,30 +379,30 @@ const Recurring = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Next Due Date</label>
+            <label className={labelClass}>Next Due Date</label>
             <input
               type="date"
               required
               value={formData.nextDueDate}
               onChange={(e) => setFormData({ ...formData, nextDueDate: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-200"
+              className={inputClass}
             />
           </div>
 
-          <div className="flex justify-end gap-3 pt-3">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+              className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition disabled:opacity-50 flex items-center gap-2"
+              className="px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 rounded-lg transition-colors disabled:opacity-50"
             >
-              {submitting ? 'Creating...' : 'Create Recurring Template'}
+              {submitting ? 'Creating...' : 'Create Template'}
             </button>
           </div>
         </form>

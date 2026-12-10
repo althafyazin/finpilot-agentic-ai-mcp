@@ -263,6 +263,175 @@ const MCP_TOOL_DEFINITIONS = [
       required: ['name', 'type'],
     },
   },
+  {
+    name: 'financeflow_get_recurring_transactions',
+    description: 'Retrieve all recurring expense and income templates scheduled by the user.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'financeflow_propose_expense_creation',
+    description: 'Propose logging a new expense transaction (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Expense title.' },
+        amount: { type: 'number', description: 'Expense amount.' },
+        categoryName: { type: 'string', description: 'Expense category name.' },
+        date: { type: 'string', description: 'Date in YYYY-MM-DD format.' },
+        paymentMethod: { type: 'string', enum: ['cash', 'credit_card', 'debit_card', 'bank_transfer', 'other'], description: 'Payment method.' },
+        notes: { type: 'string', description: 'Optional notes.' },
+      },
+      required: ['title', 'amount'],
+    },
+  },
+  {
+    name: 'financeflow_propose_expense_update',
+    description: 'Propose updating an existing expense transaction (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        expenseId: { type: 'string', description: 'Expense ID.' },
+        searchTitle: { type: 'string', description: 'Expense title to locate.' },
+        amount: { type: 'number', description: 'Original amount.' },
+        month: { type: 'number', description: 'Month filter (1-12).' },
+        year: { type: 'number', description: 'Year filter.' },
+        newTitle: { type: 'string', description: 'Updated title.' },
+        newAmount: { type: 'number', description: 'Updated amount.' },
+        newCategoryName: { type: 'string', description: 'Updated category name.' },
+        newDate: { type: 'string', description: 'Updated date.' },
+        newPaymentMethod: { type: 'string', enum: ['cash', 'credit_card', 'debit_card', 'bank_transfer', 'other'], description: 'Updated payment method.' },
+        newNotes: { type: 'string', description: 'Updated notes.' },
+      },
+    },
+  },
+  {
+    name: 'financeflow_propose_expense_deletion',
+    description: 'Propose deleting an existing expense transaction (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        expenseId: { type: 'string', description: 'Expense ID.' },
+        title: { type: 'string', description: 'Expense title.' },
+        amount: { type: 'number', description: 'Optional amount.' },
+        month: { type: 'number', description: 'Optional month.' },
+        year: { type: 'number', description: 'Optional year.' },
+      },
+    },
+  },
+  {
+    name: 'financeflow_propose_income_creation',
+    description: 'Propose logging a new income transaction (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source: { type: 'string', description: 'Income source.' },
+        amount: { type: 'number', description: 'Income amount.' },
+        categoryName: { type: 'string', description: 'Income category name.' },
+        date: { type: 'string', description: 'Date in YYYY-MM-DD format.' },
+        notes: { type: 'string', description: 'Optional notes.' },
+      },
+      required: ['source', 'amount'],
+    },
+  },
+  {
+    name: 'financeflow_propose_income_update',
+    description: 'Propose updating an existing income record (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        incomeId: { type: 'string', description: 'Income ID.' },
+        searchSource: { type: 'string', description: 'Source text to locate.' },
+        amount: { type: 'number', description: 'Original amount.' },
+        month: { type: 'number', description: 'Month filter.' },
+        year: { type: 'number', description: 'Year filter.' },
+        newSource: { type: 'string', description: 'Updated source.' },
+        newAmount: { type: 'number', description: 'Updated amount.' },
+        newCategoryName: { type: 'string', description: 'Updated category name.' },
+        newDate: { type: 'string', description: 'Updated date.' },
+        newNotes: { type: 'string', description: 'Updated notes.' },
+      },
+    },
+  },
+  {
+    name: 'financeflow_propose_income_deletion',
+    description: 'Propose deleting an existing income record (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        incomeId: { type: 'string', description: 'Income ID.' },
+        source: { type: 'string', description: 'Income source.' },
+        amount: { type: 'number', description: 'Optional amount.' },
+        month: { type: 'number', description: 'Optional month.' },
+        year: { type: 'number', description: 'Optional year.' },
+      },
+    },
+  },
+  {
+    name: 'financeflow_propose_budget_deletion',
+    description: 'Propose deleting a monthly category budget (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        categoryName: { type: 'string', description: 'Category name.' },
+        month: { type: 'number', description: 'Month (1-12).' },
+        year: { type: 'number', description: 'Year.' },
+      },
+      required: ['categoryName'],
+    },
+  },
+  {
+    name: 'financeflow_propose_category_deletion',
+    description: 'Propose deleting a custom user category (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        categoryName: { type: 'string', description: 'Custom category name.' },
+      },
+      required: ['categoryName'],
+    },
+  },
+  {
+    name: 'financeflow_propose_recurring_creation',
+    description: 'Propose creating a recurring expense or income template (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Recurring title.' },
+        amount: { type: 'number', description: 'Amount.' },
+        type: { type: 'string', enum: ['expense', 'income'], description: 'Type.' },
+        categoryName: { type: 'string', description: 'Category name.' },
+        frequency: { type: 'string', enum: ['daily', 'weekly', 'monthly', 'yearly'], description: 'Frequency.' },
+        nextDueDate: { type: 'string', description: 'Next due date in YYYY-MM-DD.' },
+        description: { type: 'string', description: 'Optional description.' },
+      },
+      required: ['title', 'amount', 'type', 'categoryName'],
+    },
+  },
+  {
+    name: 'financeflow_propose_recurring_deletion',
+    description: 'Propose deleting a recurring transaction template (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        recurringId: { type: 'string', description: 'Recurring template ID.' },
+        title: { type: 'string', description: 'Title to match.' },
+        type: { type: 'string', enum: ['expense', 'income'], description: 'Optional type.' },
+      },
+    },
+  },
+  {
+    name: 'financeflow_propose_preferences_update',
+    description: 'Propose updating financial memory preferences (signed HITL proposal awaiting user approval).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        monthlySavingsGoal: { type: 'number', description: 'Monthly savings goal.' },
+        primaryCurrency: { type: 'string', description: 'Currency code.' },
+        riskTolerance: { type: 'string', enum: ['conservative', 'moderate', 'aggressive'], description: 'Risk tolerance.' },
+        customFinancialNotes: { type: 'string', description: 'Custom financial notes.' },
+      },
+    },
+  },
 ];
 
 /**

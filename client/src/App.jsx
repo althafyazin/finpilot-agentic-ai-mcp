@@ -15,6 +15,7 @@ const Expenses = lazy(() => import('./pages/Expenses'));
 const Incomes = lazy(() => import('./pages/Incomes'));
 const Budgets = lazy(() => import('./pages/Budgets'));
 const Recurring = lazy(() => import('./pages/Recurring'));
+const Integrations = lazy(() => import('./pages/Integrations'));
 
 const PageLoader = () => (
   <div className="flex items-center justify-center min-h-[50vh]">
@@ -38,21 +39,26 @@ const AppLayout = () => {
         return 'Budget Limits & Goals';
       case '/recurring':
         return 'Recurring Transactions';
+      case '/settings/integrations':
+      case '/settings/integrations/google/callback':
+        return 'Settings & Integrations';
       default:
         return 'FinanceFlow';
     }
   };
 
   return (
-    <div className="flex min-h-screen bg-gray-50 dark:bg-slate-900">
+    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <Sidebar mobileOpen={mobileOpen} onMobileMenuToggle={() => setMobileOpen((o) => !o)} />
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar pageTitle={getPageTitle(location.pathname)} onMenuToggle={() => setMobileOpen((o) => !o)} />
         {/* pb-16 md:pb-0 -> leaves room for the mobile bottom tab bar */}
-        <main className="flex-1 p-4 md:p-8 pb-20 md:pb-8 overflow-y-auto">
-          <Suspense fallback={<PageLoader />}>
-            <Outlet />
-          </Suspense>
+        <main className="flex-1 px-4 py-6 md:px-8 md:py-7 pb-20 md:pb-10 overflow-y-auto">
+          <div className="max-w-7xl mx-auto">
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
+          </div>
         </main>
       </div>
       <Suspense fallback={null}>
@@ -81,6 +87,8 @@ function App() {
                   <Route path="/incomes" element={<Incomes />} />
                   <Route path="/budgets" element={<Budgets />} />
                   <Route path="/recurring" element={<Recurring />} />
+                  <Route path="/settings/integrations" element={<Integrations />} />
+                  <Route path="/settings/integrations/google/callback" element={<Integrations />} />
                 </Route>
               </Route>
 

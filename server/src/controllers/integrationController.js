@@ -1,5 +1,5 @@
 const googleOAuthService = require('../services/googleOAuthService');
-const { sendResponse } = require('../utils/response');
+const { sendSuccess, sendError } = require('../utils/response');
 
 const integrationController = {
   /**
@@ -9,7 +9,7 @@ const integrationController = {
   async getGoogleStatus(req, res, next) {
     try {
       const status = await googleOAuthService.getStatus(req.user._id);
-      return sendResponse(res, 200, 'Integration status retrieved successfully', status);
+      return sendSuccess(res, 200, 'Integration status retrieved successfully', status);
     } catch (error) {
       next(error);
     }
@@ -23,7 +23,7 @@ const integrationController = {
     try {
       const state = req.query.state || req.user._id.toString();
       const authUrl = googleOAuthService.getAuthUrl(state);
-      return sendResponse(res, 200, 'Auth URL generated successfully', { authUrl });
+      return sendSuccess(res, 200, 'Auth URL generated successfully', { authUrl });
     } catch (error) {
       next(error);
     }
@@ -37,11 +37,11 @@ const integrationController = {
     try {
       const { code } = req.body;
       if (!code) {
-        return sendResponse(res, 400, 'Authorization code is required', null);
+        return sendError(res, 400, 'Authorization code is required');
       }
 
       const result = await googleOAuthService.exchangeCode(req.user._id, code);
-      return sendResponse(res, 200, 'Google integration connected successfully', result);
+      return sendSuccess(res, 200, 'Google integration connected successfully', result);
     } catch (error) {
       next(error);
     }
@@ -54,7 +54,7 @@ const integrationController = {
   async disconnectGoogle(req, res, next) {
     try {
       const result = await googleOAuthService.disconnect(req.user._id);
-      return sendResponse(res, 200, 'Google integration disconnected successfully', result);
+      return sendSuccess(res, 200, 'Google integration disconnected successfully', result);
     } catch (error) {
       next(error);
     }

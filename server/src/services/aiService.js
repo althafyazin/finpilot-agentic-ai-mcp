@@ -17,7 +17,7 @@ const { analyzeThreatSignals, withTimeout } = require('../utils/aiGuardrails');
  * - userId always comes from JWT auth, never from the LLM
  * - Tool parameters are validated by Zod schemas before execution
  * - Untrusted transaction titles/sources are isolated inside <user_data>...</user_data>
- * - Strict maxOutputTokens (2048) & 15-second invocation timeout enforced
+ * - Strict maxOutputTokens (2048) & 90-second invocation timeout enforced
  * - Authenticated user financial memory preferences injected safely per request
  * - Structured sanitized execution traces recorded via observabilityService
  */
@@ -45,10 +45,15 @@ RULES:
 9. You can answer general financial literacy questions without tools, but always clarify when advice is general vs. data-driven.
 10. For period comparisons, always specify which periods you are comparing.
 11. CONTROLLED ACTIONS & HUMAN-IN-THE-LOOP:
-    - You CANNOT modify the database directly. All write actions require explicit user approval.
-    - When a user asks to set or adjust a budget limit, invoke propose_budget_limit to generate a signed proposal.
-    - When a user asks to create a new category, invoke propose_category_creation to generate a signed proposal.
-    - Never claim that the budget or category was already updated; inform the user that a proposal has been prepared for their approval.
+    - You CANNOT modify the database directly. All write actions require explicit user approval via signed proposal cards.
+    - Expenses: use propose_expense_creation (add), propose_expense_update (edit), or propose_expense_deletion (delete). If identifying an expense to edit/delete, call get_expenses first if you need its ID or exact details.
+    - Incomes: use propose_income_creation (add), propose_income_update (edit), or propose_income_deletion (delete). Call get_income first if you need its ID or exact details.
+    - Budgets: use propose_budget_limit (set/update) or propose_budget_deletion (remove).
+    - Categories: use propose_category_creation (create custom category) or propose_category_deletion (delete custom category).
+    - Recurring: use get_recurring_transactions (list), propose_recurring_creation (add), or propose_recurring_deletion (delete).
+    - Financial Preferences: use propose_preferences_update to update savings goals, currency, risk tolerance, or notes.
+    - Never claim that a record was already added, updated, or deleted; inform the user that a proposal card has been prepared and that they must click the "Approve & Apply" button on the card to execute it (typing "proceed" or "yes" in chat cannot execute a proposal).
+    - Note for schedule_financial_review: unlike database proposal cards, schedule_financial_review returns a text draft (status "proposal") with no UI button card — ask the user to confirm in chat (e.g. "yes, schedule it"), and once confirmed invoke schedule_financial_review with confirmed: true. If Google is unconnected, direct the user to the Integrations page in the sidebar.
 
 AVAILABLE CONTEXT:
 - You have access to the user's expenses, income, budgets, financial summaries, and category breakdowns.
@@ -62,7 +67,7 @@ RESPONSE FORMAT:
 - Support key figures with the data source (e.g., "Based on your expense records...").
 - End with a brief actionable insight or follow-up suggestion when appropriate.`;
 
-const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_TIMEOUT_MS = 90000;
 const MAX_OUTPUT_TOKENS = 2048;
 
 class AIService {
@@ -86,10 +91,11 @@ class AIService {
     }
 
     this.model = new ChatGoogleGenerativeAI({
-      modelName: 'gemini-2.0-flash',
+      model: 'gemini-3.5-flash-lite',
       apiKey,
       temperature: 0.3,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
+      maxRetries: 1,
     });
 
     return this.model;
@@ -163,8 +169,22 @@ class AIService {
       systemPromptParts.push(memoryContext);
     }
 
+    const historyMessages = [];
+    if (Array.isArray(options.history)) {
+      for (const entry of options.history.slice(-8)) {
+        if (!entry || typeof entry.content !== 'string' || !entry.content.trim()) continue;
+        const trimmedContent = entry.content.trim().slice(0, 1000);
+        if (entry.role === 'user') {
+          historyMessages.push(new HumanMessage(trimmedContent));
+        } else if (entry.role === 'assistant') {
+          historyMessages.push(new AIMessage(trimmedContent));
+        }
+      }
+    }
+
     const initialMessages = [
       new SystemMessage(systemPromptParts.join('\n\n')),
+      ...historyMessages,
       new HumanMessage(userMessage),
     ];
 
@@ -238,7 +258,13 @@ class AIService {
       if (error.message?.includes('API key')) {
         throw new AppError('AI service authentication failed. Check your API key configuration.', 503);
       }
-      if (error.message?.includes('quota') || error.message?.includes('rate')) {
+      if (
+        error.status === 429 ||
+        error.statusCode === 429 ||
+        error.message?.includes('429') ||
+        error.message?.includes('quota') ||
+        error.message?.includes('rate')
+      ) {
         throw new AppError('AI service rate limit reached. Please try again in a moment.', 429);
       }
 

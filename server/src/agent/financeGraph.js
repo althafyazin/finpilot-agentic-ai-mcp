@@ -25,7 +25,13 @@ const FinanceAgentState = Annotation.Root({
     default: () => null,
   }),
   evidence: Annotation({
-    reducer: (curr, update) => ({ ...curr, ...update }),
+    reducer: (curr, update) => {
+      const merged = { ...curr, ...update };
+      if (curr.proposals || update.proposals) {
+        merged.proposals = [...(curr.proposals || []), ...(update.proposals || [])];
+      }
+      return merged;
+    },
     default: () => ({}),
   }),
   stepsTaken: Annotation({
@@ -68,8 +74,32 @@ function getMilestoneDescription(toolName, toolArgs) {
       return `Exported monthly financial report to Google Drive`;
     case 'propose_budget_limit':
       return `Prepared budget limit proposal for ${toolArgs?.categoryName || 'category'} (awaiting user approval)`;
+    case 'propose_budget_deletion':
+      return `Prepared budget deletion proposal for ${toolArgs?.categoryName || 'category'} (awaiting user approval)`;
     case 'propose_category_creation':
       return `Prepared custom category proposal for ${toolArgs?.name || 'category'} (awaiting user approval)`;
+    case 'propose_category_deletion':
+      return `Prepared category deletion proposal for ${toolArgs?.categoryName || 'category'} (awaiting user approval)`;
+    case 'get_recurring_transactions':
+      return `Retrieved recurring expense and income templates`;
+    case 'propose_expense_creation':
+      return `Prepared expense creation proposal for "${toolArgs?.title || 'expense'}" (awaiting user approval)`;
+    case 'propose_expense_update':
+      return `Prepared expense update proposal (awaiting user approval)`;
+    case 'propose_expense_deletion':
+      return `Prepared expense deletion proposal (awaiting user approval)`;
+    case 'propose_income_creation':
+      return `Prepared income creation proposal for "${toolArgs?.source || 'income'}" (awaiting user approval)`;
+    case 'propose_income_update':
+      return `Prepared income update proposal (awaiting user approval)`;
+    case 'propose_income_deletion':
+      return `Prepared income deletion proposal (awaiting user approval)`;
+    case 'propose_recurring_creation':
+      return `Prepared recurring transaction proposal for "${toolArgs?.title || 'item'}" (awaiting user approval)`;
+    case 'propose_recurring_deletion':
+      return `Prepared recurring transaction deletion proposal (awaiting user approval)`;
+    case 'propose_preferences_update':
+      return `Prepared financial preferences update proposal (awaiting user approval)`;
     default:
       return `Executed analysis step (${toolName})`;
   }
@@ -103,14 +133,7 @@ function createFinanceAgentGraph(model, tools, options = {}) {
       };
     } catch (err) {
       console.error('[FinanceGraph] Model invocation error:', err.message);
-      return {
-        messages: [
-          new AIMessage({
-            content: 'I encountered an error during analysis. Please verify your connection or try rephrasing your request.',
-          }),
-        ],
-        error: err.message,
-      };
+      throw err;
     }
   };
 
@@ -154,6 +177,9 @@ function createFinanceAgentGraph(model, tools, options = {}) {
           const parsed = JSON.parse(contentStr);
           if (!parsed.error) {
             newEvidence[toolName] = parsed;
+            if (parsed.status === 'proposal_created' && parsed.proposalId) {
+              newEvidence.proposals = [...(newEvidence.proposals || []), parsed];
+            }
           }
         } catch {
           // Plain text content

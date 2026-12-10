@@ -169,7 +169,7 @@ class ObservabilityService {
                   body: {
                     traceId,
                     name: 'financeflow-langgraph-run',
-                    model: 'gemini-2.0-flash',
+                    model: 'gemini-3.5-flash-lite',
                     usage: {
                       input: promptTokens,
                       output: completionTokens,

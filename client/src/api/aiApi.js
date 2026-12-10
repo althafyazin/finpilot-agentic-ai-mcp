@@ -4,9 +4,10 @@ const aiApi = {
   /**
    * Send a natural-language message to the AI assistant.
    * @param {String} message - User's question
+   * @param {Array<{role: string, content: string}>} [history=[]] - Recent conversation turns
    * @returns {Object} { messageId, traceId, response, toolsUsed, stepsTaken, evidence }
    */
-  chat: (message) => axiosInstance.post('/ai/chat', { message }),
+  chat: (message, history = []) => axiosInstance.post('/ai/chat', { message, history }),
 
   /**
    * Submit thumbs-up / thumbs-down feedback on an assistant response.

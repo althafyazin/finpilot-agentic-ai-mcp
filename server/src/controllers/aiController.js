@@ -9,8 +9,8 @@ const { sendSuccess } = require('../utils/response');
  */
 const chat = async (req, res, next) => {
   try {
-    const { message } = req.body;
-    const result = await aiService.chat(req.user._id, message);
+    const { message, history } = req.body;
+    const result = await aiService.chat(req.user._id, message, { history });
     return sendSuccess(res, 200, 'AI response generated successfully', result);
   } catch (error) {
     next(error);

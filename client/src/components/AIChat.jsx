@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   X,
   Send,
@@ -10,6 +11,12 @@ import {
   Brain,
   ThumbsUp,
   ThumbsDown,
+  Maximize2,
+  Minimize2,
+  Calendar,
+  HardDrive,
+  ExternalLink,
+  Plug,
 } from 'lucide-react';
 import aiApi from '../api/aiApi';
 import ActionProposalCard from './ActionProposalCard';
@@ -34,8 +41,119 @@ const SUGGESTED_PROMPTS = [
   'Propose setting a $400 Dining Out budget',
 ];
 
+/**
+ * Lightweight, safe React markdown renderer for [links](url), URLs, **bold**, *italic*, `code`, and lists.
+ */
+const renderInlineTokens = (text) => {
+  const tokenRegex = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  const parts = String(text).split(tokenRegex);
+  return parts.map((part, idx) => {
+    const mdLinkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (mdLinkMatch) {
+      return (
+        <a
+          key={idx}
+          href={mdLinkMatch[2]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-0.5 font-medium text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-500"
+        >
+          <span>{mdLinkMatch[1]}</span>
+          <ExternalLink className="w-3 h-3 inline shrink-0" />
+        </a>
+      );
+    }
+    if (/^https?:\/\//.test(part)) {
+      const trailingPunct = part.match(/[.,;!?]+$/)?.[0] || '';
+      const cleanUrl = trailingPunct ? part.slice(0, -trailingPunct.length) : part;
+      return (
+        <React.Fragment key={idx}>
+          <a
+            href={cleanUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 font-medium text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-500 break-all"
+          >
+            <span>{cleanUrl}</span>
+            <ExternalLink className="w-3 h-3 inline shrink-0" />
+          </a>
+          {trailingPunct}
+        </React.Fragment>
+      );
+    }
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={idx} className="italic opacity-90">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[12px]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+};
+
+const FormattedMessage = ({ content }) => {
+  const lines = String(content || '').split('\n');
+  const blocks = [];
+  let listItems = [];
+
+  const flushList = (keyPrefix) => {
+    if (listItems.length > 0) {
+      blocks.push(
+        <ul key={`ul-${keyPrefix}`} className="list-disc pl-4 space-y-1 my-1.5">
+          {listItems.map((item, i) => (
+            <li key={i}>{renderInlineTokens(item)}</li>
+          ))}
+        </ul>
+      );
+      listItems = [];
+    }
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    const bulletMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+    if (bulletMatch) {
+      listItems.push(bulletMatch[1]);
+      return;
+    }
+
+    flushList(idx);
+    if (!trimmed) {
+      blocks.push(<div key={`sp-${idx}`} className="h-1.5" />);
+    } else {
+      blocks.push(
+        <p key={`p-${idx}`} className="leading-relaxed">
+          {renderInlineTokens(rawLine)}
+        </p>
+      );
+    }
+  });
+  flushList('end');
+
+  return <div className="space-y-1 break-words">{blocks}</div>;
+};
+
 const AIChat = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
   const [isPrefsOpen, setIsPrefsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
@@ -60,9 +178,29 @@ const AIChat = () => {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || !isFullScreen || isPrefsOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsFullScreen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isFullScreen, isPrefsOpen]);
+
   const sendMessage = async (messageText) => {
     const trimmed = (messageText || input).trim();
     if (!trimmed || isLoading) return;
+
+    const history = messages
+      .filter(
+        (m) =>
+          !m.isError &&
+          (m.role === 'user' || (m.role === 'assistant' && m.messageId)) &&
+          typeof m.content === 'string' &&
+          m.content.trim().length > 0
+      )
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: m.content }));
 
     const userMessage = { role: 'user', content: trimmed };
     setMessages((prev) => [...prev, userMessage]);
@@ -70,7 +208,7 @@ const AIChat = () => {
     setIsLoading(true);
 
     try {
-      const response = await aiApi.chat(trimmed);
+      const response = await aiApi.chat(trimmed, history);
       const payload = response.data?.data || response.data || {};
       const aiResponse = {
         role: 'assistant',
@@ -130,12 +268,41 @@ const AIChat = () => {
     get_financial_summary: 'Financial Summary',
     get_budget_status: 'Budget Status',
     get_category_breakdown: 'Category Breakdown',
+    get_recurring_transactions: 'Recurring Templates',
     compare_periods: 'Period Comparison',
     simulate_budget_change: 'Budget Simulation',
     schedule_financial_review: 'Google Calendar',
     export_report_to_drive: 'Google Drive',
     propose_budget_limit: 'Budget Proposal',
+    propose_budget_deletion: 'Budget Deletion',
     propose_category_creation: 'Category Proposal',
+    propose_category_deletion: 'Category Deletion',
+    propose_expense_creation: 'Expense Proposal',
+    propose_expense_update: 'Expense Update',
+    propose_expense_deletion: 'Expense Deletion',
+    propose_income_creation: 'Income Proposal',
+    propose_income_update: 'Income Update',
+    propose_income_deletion: 'Income Deletion',
+    propose_recurring_creation: 'Recurring Proposal',
+    propose_recurring_deletion: 'Recurring Deletion',
+    propose_preferences_update: 'Preferences Proposal',
+  };
+
+  const extractProposals = (evidence) => {
+    if (!evidence || typeof evidence !== 'object') return [];
+    const seen = new Set();
+    const list = [];
+    const candidates = [
+      ...(Array.isArray(evidence.proposals) ? evidence.proposals : []),
+      ...Object.values(evidence),
+    ];
+    for (const item of candidates) {
+      if (item && item.status === 'proposal_created' && item.proposalId && !seen.has(item.proposalId)) {
+        seen.add(item.proposalId);
+        list.push(item);
+      }
+    }
+    return list;
   };
 
   return (
@@ -155,7 +322,13 @@ const AIChat = () => {
 
       {/* ─── Chat Panel ────────────────────────────────────────────── */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 w-[400px] max-w-[calc(100vw-2rem)] h-[600px] max-h-[calc(100vh-6rem)] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/40 border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden animate-fade-in">
+        <div
+          className={`fixed z-50 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden animate-fade-in transition-all duration-200 ${
+            isFullScreen
+              ? 'inset-0 w-screen h-screen rounded-none border-0 shadow-none'
+              : 'bottom-6 right-6 w-[400px] max-w-[calc(100vw-2rem)] h-[600px] max-h-[calc(100vh-6rem)] rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/40 border'
+          }`}
+        >
           {/* ─── Header ─────────────────────────────────────────── */}
           <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white shrink-0">
             <div className="flex items-center gap-3">
@@ -169,6 +342,7 @@ const AIChat = () => {
             </div>
             <div className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={() => setIsPrefsOpen(true)}
                 className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
                 title="Financial Memory & Preferences"
@@ -176,7 +350,23 @@ const AIChat = () => {
                 <Brain className="w-4 h-4" />
               </button>
               <button
-                onClick={() => setIsOpen(false)}
+                type="button"
+                onClick={() => setIsFullScreen((prev) => !prev)}
+                className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
+                title={isFullScreen ? 'Exit Full Screen' : 'Full Screen'}
+              >
+                {isFullScreen ? (
+                  <Minimize2 className="w-4 h-4" />
+                ) : (
+                  <Maximize2 className="w-4 h-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  setIsFullScreen(false);
+                }}
                 className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
                 title="Close"
               >
@@ -186,7 +376,8 @@ const AIChat = () => {
           </div>
 
           {/* ─── Messages Area ──────────────────────────────────── */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth">
+          <div className="flex-1 overflow-y-auto px-4 py-4 scroll-smooth">
+            <div className={`space-y-4 ${isFullScreen ? 'max-w-4xl mx-auto' : ''}`}>
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex gap-2.5 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                 {/* Avatar */}
@@ -210,7 +401,9 @@ const AIChat = () => {
                       : 'bg-slate-100 dark:bg-slate-700/60 text-slate-800 dark:text-slate-200 rounded-tl-md'
                   }`}
                 >
-                  <div className="whitespace-pre-wrap break-words">{msg.content}</div>
+                  <div className="text-[13px] leading-relaxed">
+                    <FormattedMessage content={msg.content} />
+                  </div>
 
                   {/* Steps Taken Milestones */}
                   {msg.stepsTaken && msg.stepsTaken.length > 0 && (
@@ -233,18 +426,65 @@ const AIChat = () => {
                     </div>
                   )}
 
-                  {/* Action Proposal Card (Human-in-the-Loop) */}
-                  {msg.evidence &&
-                    (msg.evidence.propose_budget_limit?.status === 'proposal_created' ||
-                      msg.evidence.propose_category_creation?.status === 'proposal_created') && (
-                      <ActionProposalCard
-                        proposal={
-                          msg.evidence.propose_budget_limit?.status === 'proposal_created'
-                            ? msg.evidence.propose_budget_limit
-                            : msg.evidence.propose_category_creation
-                        }
-                      />
-                    )}
+                  {/* Action Proposal Cards (Human-in-the-Loop) */}
+                  {extractProposals(msg.evidence).map((proposal) => (
+                    <ActionProposalCard key={proposal.proposalId} proposal={proposal} />
+                  ))}
+
+                  {/* Direct One-Click External Action Buttons (Calendar / Drive / Integrations) */}
+                  {(msg.evidence?.schedule_financial_review?.htmlLink ||
+                    msg.evidence?.export_report_to_drive?.webViewLink ||
+                    msg.evidence?.schedule_financial_review?.status === 'unconnected' ||
+                    msg.evidence?.export_report_to_drive?.status === 'unconnected') && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {msg.evidence?.schedule_financial_review?.htmlLink && (
+                        <a
+                          href={msg.evidence.schedule_financial_review.htmlLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-colors"
+                        >
+                          <Calendar className="w-3.5 h-3.5" />
+                          <span>Open in Google Calendar</span>
+                          <ExternalLink className="w-3 h-3 opacity-80" />
+                        </a>
+                      )}
+
+                      {msg.evidence?.export_report_to_drive?.webViewLink && (
+                        <a
+                          href={msg.evidence.export_report_to_drive.webViewLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors"
+                        >
+                          <HardDrive className="w-3.5 h-3.5" />
+                          <span>
+                            Open{' '}
+                            {msg.evidence.export_report_to_drive.fileName
+                              ? `"${msg.evidence.export_report_to_drive.fileName}"`
+                              : 'CSV'}{' '}
+                            in Drive
+                          </span>
+                          <ExternalLink className="w-3 h-3 opacity-80" />
+                        </a>
+                      )}
+
+                      {(msg.evidence?.schedule_financial_review?.status === 'unconnected' ||
+                        msg.evidence?.export_report_to_drive?.status === 'unconnected') && (
+                        <Link
+                          to="/settings/integrations"
+                          onClick={() => {
+                            setIsOpen(false);
+                            setIsFullScreen(false);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white shadow-sm transition-colors"
+                        >
+                          <Plug className="w-3.5 h-3.5" />
+                          <span>Connect Google Account</span>
+                        </Link>
+                      )}
+                    </div>
+                  )}
 
                   {/* Tools Used Badge */}
                   {msg.toolsUsed && msg.toolsUsed.length > 0 && (
@@ -319,15 +559,16 @@ const AIChat = () => {
             )}
 
             <div ref={messagesEndRef} />
+            </div>
           </div>
 
           {/* ─── Suggested Prompts (shown when few messages) ──── */}
           {messages.length <= 1 && !isLoading && (
-            <div className="px-4 pb-3 shrink-0">
+            <div className={`px-4 pb-3 shrink-0 w-full ${isFullScreen ? 'max-w-4xl mx-auto' : ''}`}>
               <p className="text-[11px] text-slate-400 dark:text-slate-500 mb-2 font-medium uppercase tracking-wider">
                 Try asking
               </p>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className={`grid gap-1.5 ${isFullScreen ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
                 {SUGGESTED_PROMPTS.map((prompt, idx) => (
                   <button
                     key={idx}
@@ -343,7 +584,7 @@ const AIChat = () => {
 
           {/* ─── Input Area ─────────────────────────────────────── */}
           <div className="px-4 pb-4 pt-2 border-t border-slate-200 dark:border-slate-700 shrink-0">
-            <div className="flex items-end gap-2">
+            <div className={`flex items-end gap-2 ${isFullScreen ? 'max-w-4xl mx-auto' : ''}`}>
               <textarea
                 ref={inputRef}
                 value={input}

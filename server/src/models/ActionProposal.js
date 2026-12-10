@@ -11,7 +11,22 @@ const actionProposalSchema = new mongoose.Schema(
     actionType: {
       type: String,
       enum: {
-        values: ['CREATE_BUDGET', 'UPDATE_BUDGET_LIMIT', 'CREATE_CATEGORY'],
+        values: [
+          'CREATE_BUDGET',
+          'UPDATE_BUDGET_LIMIT',
+          'DELETE_BUDGET',
+          'CREATE_CATEGORY',
+          'DELETE_CATEGORY',
+          'CREATE_EXPENSE',
+          'UPDATE_EXPENSE',
+          'DELETE_EXPENSE',
+          'CREATE_INCOME',
+          'UPDATE_INCOME',
+          'DELETE_INCOME',
+          'CREATE_RECURRING',
+          'DELETE_RECURRING',
+          'UPDATE_PREFERENCES',
+        ],
         message: '{VALUE} is not a supported controlled write action',
       },
       required: [true, 'Action type is required'],

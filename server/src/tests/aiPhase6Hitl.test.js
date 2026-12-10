@@ -325,11 +325,27 @@ test('AI Phase 6 (HITL) - Tool Factory, Schemas & MCP Registration', async (t) =
   const userId = '60d5ecb8b392d7001f5f3e99';
   const tools = createToolsForUser(userId);
 
-  await t.test('createToolsForUser exports 11 tools including propose_budget_limit and propose_category_creation', () => {
-    assert.strictEqual(tools.length, 11, 'Should export exactly 11 tools');
+  await t.test('createToolsForUser exports all 23 tools including full HITL CRUD proposals', () => {
+    assert.strictEqual(tools.length, 23, 'Should export exactly 23 tools');
     const toolNames = tools.map((t) => t.name);
-    assert.ok(toolNames.includes('propose_budget_limit'));
-    assert.ok(toolNames.includes('propose_category_creation'));
+    for (const expected of [
+      'propose_budget_limit',
+      'propose_budget_deletion',
+      'propose_category_creation',
+      'propose_category_deletion',
+      'get_recurring_transactions',
+      'propose_expense_creation',
+      'propose_expense_update',
+      'propose_expense_deletion',
+      'propose_income_creation',
+      'propose_income_update',
+      'propose_income_deletion',
+      'propose_recurring_creation',
+      'propose_recurring_deletion',
+      'propose_preferences_update',
+    ]) {
+      assert.ok(toolNames.includes(expected), `Should include ${expected}`);
+    }
   });
 
   await t.test('propose_budget_limit schema validation', () => {
@@ -471,4 +487,218 @@ test('AI Phase 6 (HITL) - LangGraph Agent State Machine Execution', async (t) =>
   } finally {
     proposalService.proposeBudgetLimit = origPropose;
   }
+});
+
+test('AI Phase 6 (HITL) - Expense, Income, Recurring & Deletion Proposals', async (t) => {
+  const mongoose = require('mongoose');
+  const Category = require('../models/Category');
+  const Expense = require('../models/Expense');
+  const Income = require('../models/Income');
+  const ActionProposal = require('../models/ActionProposal');
+  const ActionAuditLog = require('../models/ActionAuditLog');
+  const expenseService = require('../services/expenseService');
+  const incomeService = require('../services/incomeService');
+  const recurringService = require('../services/recurringService');
+
+  const userId = '60d5ecb8b392d7001f5f3e99';
+
+  await t.test('proposeExpenseCreation & executeProposal dispatch to expenseService.createExpense', async () => {
+    const origCatFindOne = Category.findOne;
+    const origPropCreate = ActionProposal.create;
+    const origPropFindById = ActionProposal.findById;
+    const origAuditCreate = ActionAuditLog.create;
+    const origCreateExpense = expenseService.createExpense;
+
+    const catId = new mongoose.Types.ObjectId();
+    let createdDoc = null;
+    let expenseCalledWith = null;
+
+    Category.findOne = async () => ({ _id: catId, name: 'Food & Dining', type: 'expense' });
+    ActionProposal.create = async (data) => {
+      createdDoc = {
+        ...data,
+        isExpired: () => false,
+        save: async () => createdDoc,
+      };
+      return createdDoc;
+    };
+    ActionAuditLog.create = async (data) => ({ _id: new mongoose.Types.ObjectId(), ...data });
+    ActionProposal.findById = async () => createdDoc;
+    expenseService.createExpense = async (uid, payload) => {
+      expenseCalledWith = { uid, payload };
+      return { _id: 'exp_1', ...payload };
+    };
+
+    try {
+      const proposal = await proposalService.proposeExpenseCreation(userId, {
+        title: 'Eggs',
+        amount: 400,
+        categoryName: 'Food & Dining',
+      });
+
+      assert.strictEqual(proposal.status, 'proposal_created');
+      assert.strictEqual(proposal.actionType, 'CREATE_EXPENSE');
+      assert.strictEqual(proposal.diff.after.summary, 'Eggs · $400.00 (Food & Dining)');
+
+      const execRes = await proposalService.executeProposal(userId, {
+        proposalId: proposal.proposalId,
+        token: proposal.token,
+      });
+
+      assert.strictEqual(execRes.success, true);
+      assert.strictEqual(expenseCalledWith.uid, userId);
+      assert.strictEqual(expenseCalledWith.payload.title, 'Eggs');
+      assert.strictEqual(expenseCalledWith.payload.amount, 400);
+    } finally {
+      Category.findOne = origCatFindOne;
+      ActionProposal.create = origPropCreate;
+      ActionProposal.findById = origPropFindById;
+      ActionAuditLog.create = origAuditCreate;
+      expenseService.createExpense = origCreateExpense;
+    }
+  });
+
+  await t.test('proposeIncomeCreation & executeProposal dispatch to incomeService.createIncome', async () => {
+    const origCatFindOne = Category.findOne;
+    const origPropCreate = ActionProposal.create;
+    const origPropFindById = ActionProposal.findById;
+    const origAuditCreate = ActionAuditLog.create;
+    const origCreateIncome = incomeService.createIncome;
+
+    const catId = new mongoose.Types.ObjectId();
+    let createdDoc = null;
+    let incomeCalledWith = null;
+
+    Category.findOne = async () => ({ _id: catId, name: 'Salary', type: 'income' });
+    ActionProposal.create = async (data) => {
+      createdDoc = { ...data, isExpired: () => false, save: async () => createdDoc };
+      return createdDoc;
+    };
+    ActionAuditLog.create = async (data) => ({ _id: new mongoose.Types.ObjectId(), ...data });
+    ActionProposal.findById = async () => createdDoc;
+    incomeService.createIncome = async (uid, payload) => {
+      incomeCalledWith = { uid, payload };
+      return { _id: 'inc_1', ...payload };
+    };
+
+    try {
+      const proposal = await proposalService.proposeIncomeCreation(userId, {
+        source: 'Acme Corp',
+        amount: 2500,
+        categoryName: 'Salary',
+      });
+
+      assert.strictEqual(proposal.actionType, 'CREATE_INCOME');
+      const execRes = await proposalService.executeProposal(userId, {
+        proposalId: proposal.proposalId,
+        token: proposal.token,
+      });
+
+      assert.strictEqual(execRes.success, true);
+      assert.strictEqual(incomeCalledWith.payload.source, 'Acme Corp');
+      assert.strictEqual(incomeCalledWith.payload.amount, 2500);
+    } finally {
+      Category.findOne = origCatFindOne;
+      ActionProposal.create = origPropCreate;
+      ActionProposal.findById = origPropFindById;
+      ActionAuditLog.create = origAuditCreate;
+      incomeService.createIncome = origCreateIncome;
+    }
+  });
+
+  await t.test('proposeExpenseDeletion & executeProposal delete matched expense', async () => {
+    const origExpFind = Expense.find;
+    const origPropCreate = ActionProposal.create;
+    const origPropFindById = ActionProposal.findById;
+    const origAuditCreate = ActionAuditLog.create;
+    const origDeleteExpense = expenseService.deleteExpense;
+
+    const expId = new mongoose.Types.ObjectId();
+    let createdDoc = null;
+    let deletedId = null;
+
+    Expense.find = () => ({
+      populate: () => ({
+        sort: () => ({
+          limit: async () => [
+            { _id: expId, title: 'Eggs', amount: 400, date: new Date('2026-12-10'), category: { name: 'Food & Dining' } },
+          ],
+        }),
+      }),
+    });
+    ActionProposal.create = async (data) => {
+      createdDoc = { ...data, isExpired: () => false, save: async () => createdDoc };
+      return createdDoc;
+    };
+    ActionAuditLog.create = async (data) => ({ _id: new mongoose.Types.ObjectId(), ...data });
+    ActionProposal.findById = async () => createdDoc;
+    expenseService.deleteExpense = async (_uid, id) => {
+      deletedId = id;
+    };
+
+    try {
+      const proposal = await proposalService.proposeExpenseDeletion(userId, { title: 'Eggs' });
+      assert.strictEqual(proposal.actionType, 'DELETE_EXPENSE');
+      const execRes = await proposalService.executeProposal(userId, {
+        proposalId: proposal.proposalId,
+        token: proposal.token,
+      });
+      assert.strictEqual(execRes.success, true);
+      assert.strictEqual(deletedId, expId.toString());
+    } finally {
+      Expense.find = origExpFind;
+      ActionProposal.create = origPropCreate;
+      ActionProposal.findById = origPropFindById;
+      ActionAuditLog.create = origAuditCreate;
+      expenseService.deleteExpense = origDeleteExpense;
+    }
+  });
+
+  await t.test('proposeRecurringCreation & executeProposal create recurring template', async () => {
+    const origCatFindOne = Category.findOne;
+    const origPropCreate = ActionProposal.create;
+    const origPropFindById = ActionProposal.findById;
+    const origAuditCreate = ActionAuditLog.create;
+    const origCreateRecurring = recurringService.createRecurring;
+
+    const catId = new mongoose.Types.ObjectId();
+    let createdDoc = null;
+    let recurringCalledWith = null;
+
+    Category.findOne = async () => ({ _id: catId, name: 'Entertainment', type: 'expense' });
+    ActionProposal.create = async (data) => {
+      createdDoc = { ...data, isExpired: () => false, save: async () => createdDoc };
+      return createdDoc;
+    };
+    ActionAuditLog.create = async (data) => ({ _id: new mongoose.Types.ObjectId(), ...data });
+    ActionProposal.findById = async () => createdDoc;
+    recurringService.createRecurring = async (uid, payload) => {
+      recurringCalledWith = { uid, payload };
+      return { _id: 'rec_1', ...payload };
+    };
+
+    try {
+      const proposal = await proposalService.proposeRecurringCreation(userId, {
+        title: 'Netflix',
+        amount: 15,
+        type: 'expense',
+        categoryName: 'Entertainment',
+        frequency: 'monthly',
+      });
+      assert.strictEqual(proposal.actionType, 'CREATE_RECURRING');
+      const execRes = await proposalService.executeProposal(userId, {
+        proposalId: proposal.proposalId,
+        token: proposal.token,
+      });
+      assert.strictEqual(execRes.success, true);
+      assert.strictEqual(recurringCalledWith.payload.title, 'Netflix');
+      assert.strictEqual(recurringCalledWith.payload.frequency, 'monthly');
+    } finally {
+      Category.findOne = origCatFindOne;
+      ActionProposal.create = origPropCreate;
+      ActionProposal.findById = origPropFindById;
+      ActionAuditLog.create = origAuditCreate;
+      recurringService.createRecurring = origCreateRecurring;
+    }
+  });
 });
