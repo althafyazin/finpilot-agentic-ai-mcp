@@ -208,3 +208,16 @@ Base URL: `/api/v1/ai/action` (All endpoints require `Authorization: Bearer <tok
 - `GET /audit`: Retrieves paginated action audit log history for the authenticated user.
   - **Query Params**: `?page=1&limit=20`
   - **Response (200)**: `{ "success": true, "data": { "logs": [ ... ], "pagination": { "page": 1, "limit": 20, "total": 5, "totalPages": 1 } } }`
+---
+
+## 12. User Financial Preferences & AI Feedback / Metrics
+
+### User Preferences (`/api/v1/user/preferences`, Protected)
+- `GET /`: Retrieves authenticated user's persistent financial profile (`monthlySavingsGoal`, `primaryCurrency`, `riskTolerance`, `customFinancialNotes`, `alertPreferences`).
+- `PUT /`: Creates or updates preferences and validates currency, threshold, and risk tolerance enums.
+- `DELETE /`: Resets stored preferences back to system defaults.
+
+### AI Feedback, Guardrails & Observability (`/api/v1/ai/*`, Protected + Rate Limited 20 req/min)
+- `POST /feedback`: Stores user thumbs-up/down rating (`{ messageId, rating: "up" | "down", userPrompt, aiResponse, toolsUsed, comment }`).
+- `GET /feedback`: Returns recent feedback entries and computed satisfaction rate.
+- `GET /metrics`: Returns sanitized AI trace summary (`totalTraces`, `avgDurationMs`, `totalTokens`, `langfuseConfigured`, anonymized `recentTraces`).

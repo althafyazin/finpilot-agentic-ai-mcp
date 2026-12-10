@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  MessageSquare,
   X,
   Send,
   Sparkles,
@@ -8,24 +7,25 @@ import {
   Bot,
   User,
   Wrench,
-  ChevronDown,
+  Brain,
+  ThumbsUp,
+  ThumbsDown,
 } from 'lucide-react';
 import aiApi from '../api/aiApi';
 import ActionProposalCard from './ActionProposalCard';
+import PreferencesModal from './PreferencesModal';
 
 /**
  * AI Chat Panel — Floating chat assistant for FinanceFlow.
  *
  * Features:
  * - Collapsible floating panel anchored to bottom-right
- * - Message history within the session
- * - Shows which tools the AI used (transparency)
- * - Loading states and error handling
- * - Auto-scroll to latest message
- * - Consistent with existing dark/light theme
+ * - Persistent financial memory settings modal
+ * - Interactive HITL Action Proposal cards
+ * - Thumbs-up / thumbs-down response feedback loop
+ * - Analysis chain milestones and data source badges
  */
 
-// Suggested prompts for new users
 const SUGGESTED_PROMPTS = [
   'How much did I spend this month?',
   'Compare this month to last month',
@@ -36,11 +36,12 @@ const SUGGESTED_PROMPTS = [
 
 const AIChat = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isPrefsOpen, setIsPrefsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
       content:
-        "Hi! I'm your FinanceFlow AI assistant. Ask me anything about your finances — spending patterns, budget status, income trends, and more.",
+        "Hi! I'm **FinanceFlow AI**, your personal finance assistant. Ask me anything about your spending, income, budgets, or savings!",
       toolsUsed: [],
     },
   ]);
@@ -49,12 +50,10 @@ const AIChat = () => {
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Focus input when panel opens
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => inputRef.current?.focus(), 100);
@@ -65,7 +64,6 @@ const AIChat = () => {
     const trimmed = (messageText || input).trim();
     if (!trimmed || isLoading) return;
 
-    // Add user message to chat
     const userMessage = { role: 'user', content: trimmed };
     setMessages((prev) => [...prev, userMessage]);
     setInput('');
@@ -76,22 +74,46 @@ const AIChat = () => {
       const payload = response.data?.data || response.data || {};
       const aiResponse = {
         role: 'assistant',
+        messageId: payload.messageId || `msg_${Date.now()}`,
+        userPrompt: trimmed,
         content: payload.response || response.response || 'I could not generate a response.',
         toolsUsed: payload.toolsUsed || response.toolsUsed || [],
         stepsTaken: payload.stepsTaken || [],
         evidence: payload.evidence || response.evidence || {},
+        feedbackSubmitted: null,
       };
       setMessages((prev) => [...prev, aiResponse]);
     } catch (error) {
       const errorMessage = {
         role: 'assistant',
-        content: `Sorry, I encountered an error: ${error.message || 'Something went wrong'}. Please try again.`,
+        content: `Sorry, I encountered an error: ${error.response?.data?.message || error.message || 'Something went wrong'}. Please try again.`,
         toolsUsed: [],
         isError: true,
       };
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleFeedback = async (msgIndex, rating) => {
+    const targetMsg = messages[msgIndex];
+    if (!targetMsg || !targetMsg.messageId || targetMsg.feedbackSubmitted) return;
+
+    setMessages((prev) =>
+      prev.map((m, idx) => (idx === msgIndex ? { ...m, feedbackSubmitted: rating } : m))
+    );
+
+    try {
+      await aiApi.submitFeedback({
+        messageId: targetMsg.messageId,
+        rating,
+        userPrompt: targetMsg.userPrompt || '',
+        aiResponse: targetMsg.content || '',
+        toolsUsed: targetMsg.toolsUsed || [],
+      });
+    } catch {
+      // Keep non-blocking UX
     }
   };
 
@@ -142,16 +164,25 @@ const AIChat = () => {
               </div>
               <div>
                 <h3 className="font-semibold text-sm">FinanceFlow AI</h3>
-                <p className="text-xs text-indigo-200">Ask about your finances</p>
+                <p className="text-xs text-indigo-200">Memory-aware & guarded assistant</p>
               </div>
             </div>
-            <button
-              onClick={() => setIsOpen(false)}
-              className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
-              title="Close"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setIsPrefsOpen(true)}
+                className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
+                title="Financial Memory & Preferences"
+              >
+                <Brain className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
+                title="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* ─── Messages Area ──────────────────────────────────── */}
@@ -179,7 +210,6 @@ const AIChat = () => {
                       : 'bg-slate-100 dark:bg-slate-700/60 text-slate-800 dark:text-slate-200 rounded-tl-md'
                   }`}
                 >
-                  {/* Message Content — render with basic markdown-like formatting */}
                   <div className="whitespace-pre-wrap break-words">{msg.content}</div>
 
                   {/* Steps Taken Milestones */}
@@ -202,12 +232,19 @@ const AIChat = () => {
                       </div>
                     </div>
                   )}
+
                   {/* Action Proposal Card (Human-in-the-Loop) */}
-                  {msg.evidence && (msg.evidence.propose_budget_limit?.status === 'proposal_created' || msg.evidence.propose_category_creation?.status === 'proposal_created') && (
-                    <ActionProposalCard
-                      proposal={msg.evidence.propose_budget_limit?.status === 'proposal_created' ? msg.evidence.propose_budget_limit : msg.evidence.propose_category_creation}
-                    />
-                  )}
+                  {msg.evidence &&
+                    (msg.evidence.propose_budget_limit?.status === 'proposal_created' ||
+                      msg.evidence.propose_category_creation?.status === 'proposal_created') && (
+                      <ActionProposalCard
+                        proposal={
+                          msg.evidence.propose_budget_limit?.status === 'proposal_created'
+                            ? msg.evidence.propose_budget_limit
+                            : msg.evidence.propose_category_creation
+                        }
+                      />
+                    )}
 
                   {/* Tools Used Badge */}
                   {msg.toolsUsed && msg.toolsUsed.length > 0 && (
@@ -228,11 +265,45 @@ const AIChat = () => {
                       </div>
                     </div>
                   )}
+
+                  {/* Feedback Buttons (Phase 17) */}
+                  {msg.role === 'assistant' && !msg.isError && msg.messageId && (
+                    <div className="mt-2 pt-1.5 border-t border-slate-200/40 dark:border-slate-600/40 flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Was this helpful?</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleFeedback(idx, 'up')}
+                          disabled={Boolean(msg.feedbackSubmitted)}
+                          className={`p-1 rounded-md transition-colors ${
+                            msg.feedbackSubmitted === 'up'
+                              ? 'text-emerald-500 bg-emerald-500/10'
+                              : 'hover:text-emerald-500 hover:bg-slate-200/50 dark:hover:bg-slate-600/50'
+                          }`}
+                          title="Helpful response"
+                        >
+                          <ThumbsUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleFeedback(idx, 'down')}
+                          disabled={Boolean(msg.feedbackSubmitted)}
+                          className={`p-1 rounded-md transition-colors ${
+                            msg.feedbackSubmitted === 'down'
+                              ? 'text-rose-500 bg-rose-500/10'
+                              : 'hover:text-rose-500 hover:bg-slate-200/50 dark:hover:bg-slate-600/50'
+                          }`}
+                          title="Needs improvement"
+                        >
+                          <ThumbsDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
 
-            {/* Loading Indicator */}
             {isLoading && (
               <div className="flex gap-2.5">
                 <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-violet-100 dark:bg-violet-900/50 text-violet-600 dark:text-violet-400">
@@ -299,6 +370,9 @@ const AIChat = () => {
           </div>
         </div>
       )}
+
+      {/* Persistent Memory Modal */}
+      <PreferencesModal isOpen={isPrefsOpen} onClose={() => setIsPrefsOpen(false)} />
     </>
   );
 };

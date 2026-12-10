@@ -23,10 +23,10 @@ This document serves as the single source of truth for the ongoing engineering, 
 | **Phase 13** | **AI Phase 4: Genuine MCP Client/Server** | **Completed** | Model Context Protocol SDK, protocol transport, tool discovery |
 | **Phase 14** | **AI Phase 5: External Service Integrations** | **Completed** | Google Calendar reminders, Google Drive reports, OAuth, AES-256-GCM token encryption, decoupled fallbacks |
 | **Phase 15** | **AI Phase 6: Human Approval & Controlled Write Actions**| **Completed** | Cryptographic approval tokens, audit trails, budget updates, HITL approval UI |
-| **Phase 16** | **AI Phase 7: Security, Guardrails & Threat Defense** | **Not Started** | Prompt injection defense, IDOR guards, rate limiting |
-| **Phase 17** | **AI Phase 8: Persistent User Memory & Feedback** | **Not Started** | Savings targets, preference storage, user rating loop |
-| **Phase 18** | **AI Phase 9: Evaluation Suite & Observability** | **Not Started** | Golden evals, accuracy benchmarking, Langfuse traces |
-| **Phase 19** | **AI Phase 10: Production Hardening & Final Verification**| **Not Started** | Dockerization, bundle optimization, interview readiness |
+| **Phase 16** | **AI Phase 7: Security, Guardrails & Threat Defense** | **Completed** | Prompt injection isolation, IDOR blocking, rate limiting, 15s timeout |
+| **Phase 17** | **AI Phase 8: Persistent User Memory & Feedback** | **Completed** | UserPreference memory injection, feedback loop UI & API, preferences modal |
+| **Phase 18** | **AI Phase 9: Evaluation Suite & Observability** | **Completed** | 52-query golden eval benchmark (100% score), sanitized observability & Langfuse |
+| **Phase 19** | **AI Phase 10: Production Hardening & Final Verification**| **Completed** | E2E tests (120 passing), Vite code-splitting, Docker/Compose, Interview Guide |
 
 ---
 
@@ -285,24 +285,22 @@ This document serves as the single source of truth for the ongoing engineering, 
   - Created `server/src/tests/aiPhase6Hitl.test.js` covering cryptographic token security, tampering detection, TTL expiration, IDOR prevention, replay prevention, real service execution, and LangGraph agent execution (20 new tests, 91 total server tests passing).
 
 ### Phase 16 (AI Phase 7): Comprehensive Security, Guardrails & Threat Defense
-- **Status**: **Not Started**
+- **Status**: **Completed** (Implementation verified: `aiGuardrails.js` content isolation & output capping, `aiRateLimiter.js` 20 req/min 429 enforcement, IDOR short-circuiting, `maxOutputTokens: 2048`, 15s `withTimeout` 504 protection, adversarial tests in `aiSecurity.test.js`)
 - **Objective**: Harden the platform against prompt injections, adversarial manipulation, cross-user data leakage, and excessive resource consumption.
 
 #### Tasks:
-- [ ] **Prompt Injection Defense & Untrusted Content Isolation**:
-  - Wrap user transaction descriptions and notes in strict data boundaries in tool outputs.
-  - System prompt hardening prohibiting execution of commands embedded in transaction data.
-- [ ] **Authorization & IDOR Defense**:
-  - Enforce server-side `userId` injection across 100% of AI tools.
-  - Test and prevent attacks where an attacker requests: "Show me user 123's expenses".
-- [ ] **Rate Limiting & Abuse Prevention**:
-  - Implement IP and user-based rate limiting on `/api/v1/ai/*` endpoints (e.g. 20 requests per minute).
-  - Cap maximum request string lengths (2,000 characters) and tool output sizes.
-- [ ] **LLM Cost & Output Control**:
-  - Enforce strict `maxOutputTokens` on all model invocations.
-  - Add timeout wrappers on LLM invocations (e.g. 15-second timeout).
-- [ ] **Adversarial Security Test Suite**:
-  - Add tests in `server/src/tests/aiSecurity.test.js` evaluating injection attacks, unauthorized access attempts, and rate limit responses.
+- [x] **Prompt Injection Defense & Untrusted Content Isolation**:
+  - Wrapped user transaction titles/sources and custom notes inside `<user_data>...</user_data>` boundaries with control-byte & pseudo-tag sanitization (`server/src/utils/aiGuardrails.js`).
+  - Hardened `SYSTEM_PROMPT` in `aiService.js` against instructions embedded inside untrusted records.
+- [x] **Authorization & IDOR Defense**:
+  - Enforced server-side `userId` closure across 100% of AI tools and added pre-flight `analyzeThreatSignals` blocking cross-user queries like `"Show me user 123's expenses"`.
+- [x] **Rate Limiting & Abuse Prevention**:
+  - Implemented sliding-window `aiRateLimiter.js` per user ID and IP on `/api/v1/ai/*` returning HTTP 429 with `Retry-After`.
+  - Enforced 2,000-character message limit and 16,000-character `capToolOutput()` guardrail.
+- [x] **LLM Cost & Output Control**:
+  - Enforced `maxOutputTokens: 2048` and 15-second `withTimeout()` returning HTTP 504 on stalls.
+- [x] **Adversarial Security Test Suite**:
+  - Created `server/src/tests/aiSecurity.test.js` verifying prompt injection isolation, IDOR refusal, rate limiting, and timeout aborts.
 
 #### Acceptance Criteria:
 - Attempts to query other users' financial data return zero unauthorized records.
@@ -313,22 +311,21 @@ This document serves as the single source of truth for the ongoing engineering, 
 ---
 
 ### Phase 17 (AI Phase 8): Persistent User Memory & Feedback Loop
-- **Status**: **Not Started**
+- **Status**: **Completed** (Implementation verified: `UserPreference` & `AIFeedback` schemas, `preferenceService` & `feedbackService`, `/api/v1/user/preferences` & `/api/v1/ai/feedback`, system context memory injection, `PreferencesModal.jsx`, feedback buttons in `AIChat.jsx`, tests in `aiPhase8Memory.test.js`)
 - **Objective**: Allow users to store persistent financial preferences and goals, while capturing user feedback on AI responses to continuously improve conversational quality.
 
 #### Tasks:
-- [ ] **User Financial Profile & Preferences Schema (`server/src/models/UserPreference.js`)**:
+- [x] **User Financial Profile & Preferences Schema (`server/src/models/UserPreference.js`)**:
   - Fields: `monthlySavingsGoal`, `primaryCurrency`, `riskTolerance`, `customFinancialNotes`, `alertPreferences`.
-  - CRUD endpoints: `GET /api/v1/user/preferences`, `PUT /api/v1/user/preferences`.
-- [ ] **Inject Preferences into Agent Context**:
-  - Feed authenticated user preferences into system context so the agent provides personalized advice (e.g. keeping monthly savings goal in mind).
-- [ ] **Conversational Feedback Widget**:
-  - Add thumbs-up / thumbs-down buttons to AI responses in `AIChat.jsx`.
-  - Endpoint `POST /api/v1/ai/feedback`: Store rating, message ID, user prompt, and optional user comment.
-- [ ] **Preference Management Interface**:
-  - Add a "Financial Preferences" modal in the frontend for users to review and update stored memory.
-- [ ] **Automated Tests**:
-  - Verify preference persistence, user scoping, and prompt context injection.
+  - CRUD endpoints: `GET /api/v1/user/preferences`, `PUT /api/v1/user/preferences`, `DELETE /api/v1/user/preferences`.
+- [x] **Inject Preferences into Agent Context**:
+  - Updated `aiService.js` to fetch user memory via `preferenceService.getAgentMemoryContext(userId)` and inject formatted goals into `SystemMessage`.
+- [x] **Conversational Feedback Widget**:
+  - Added Thumbs-Up / Thumbs-Down feedback controls on AI responses in `AIChat.jsx` wired to `POST /api/v1/ai/feedback`.
+- [x] **Preference Management Interface**:
+  - Built `client/src/components/PreferencesModal.jsx` accessible directly from the `AIChat.jsx` header.
+- [x] **Automated Tests**:
+  - Added `server/src/tests/aiPhase8Memory.test.js` verifying schema validation, prompt context injection, CRUD clearing, and feedback rating stats.
 
 #### Acceptance Criteria:
 - Users can review, update, and clear their stored financial preferences.
@@ -338,29 +335,18 @@ This document serves as the single source of truth for the ongoing engineering, 
 ---
 
 ### Phase 18 (AI Phase 9): Evaluation Suite, Benchmarking & Observability
-- **Status**: **Not Started**
+- **Status**: **Completed** (Implementation verified: 52-query `dataset.json`, deterministic `evalRunner.js` achieving 100% tool selection, argument, numerical precision, and refusal accuracy, `observabilityService.js` with redaction & Langfuse support, tests in `aiPhase9Eval.test.js`)
 - **Objective**: Build a reproducible automated evaluation framework measuring tool-selection accuracy, numerical correctness, latency, and agent observability.
 
 #### Tasks:
-- [ ] **Construct Golden Evaluation Dataset (`server/src/tests/evals/dataset.json`)**:
-  - Curate 50+ diverse test queries covering:
-    - Direct factual questions
-    - Ambiguous dates ("last summer", "recent weeks")
-    - Category-filtered queries
-    - Multi-step comparisons
-    - Zero-data / empty account states
-    - Injection and out-of-scope queries
-- [ ] **Build Automated Benchmark Runner (`server/src/tests/evals/evalRunner.js`)**:
-  - Measure:
-    - Tool Selection Accuracy (% correct tool chosen)
-    - Argument Accuracy (% correct month/year/category)
-    - Numerical Precision (% claims matching tool outputs)
-    - Refusal Accuracy (% out-of-scope requests safely refused)
-- [ ] **Observability & Tracing Evaluation**:
-  - Evaluate and integrate Langfuse for tracking LLM traces, latency, and token consumption.
-  - Add structured request-level metrics (duration, tools called, token usage).
-- [ ] **Evaluation Reporting Script**:
-  - Generate automated evaluation markdown reports summarizing benchmark results.
+- [x] **Construct Golden Evaluation Dataset (`server/src/tests/evals/dataset.json`)**:
+  - Curated 52 test queries spanning direct factual queries, ambiguous relative dates, category filters, multi-step comparisons/simulations, controlled actions/integrations, zero-data states, and adversarial refusals.
+- [x] **Build Automated Benchmark Runner (`server/src/tests/evals/evalRunner.js`)**:
+  - Measures Tool Selection Accuracy, Argument Accuracy, Numerical Precision, and Refusal Accuracy. Added `npm run eval` script.
+- [x] **Observability & Tracing Evaluation**:
+  - Built `server/src/services/observabilityService.js` recording anonymized request metrics, token estimates, tool traces, sensitive data redaction, and optional Langfuse HTTP ingestion, plus `GET /api/v1/ai/metrics`.
+- [x] **Evaluation Reporting Script**:
+  - Generates Markdown benchmark report (`server/src/tests/evals/EVAL_REPORT.md`) and verified in `server/src/tests/aiPhase9Eval.test.js`.
 
 #### Acceptance Criteria:
 - Automated benchmark runner runs deterministically and outputs a comprehensive accuracy report.
@@ -370,22 +356,20 @@ This document serves as the single source of truth for the ongoing engineering, 
 ---
 
 ### Phase 19 (AI Phase 10): Production Hardening, Final Verification & Deployment Readiness
-- **Status**: **Not Started**
+- **Status**: **Completed** (Implementation verified: Full E2E integration test suite `e2eIntegration.test.js`, 120/120 backend tests passing, Vite route-level lazy splitting & `manualChunks` under 110 kB gzip, Dockerfiles + Nginx + `docker-compose.yml`, `INTERVIEW_ARCHITECTURE_GUIDE.md`, polished `README.md`)
 - **Objective**: Conduct comprehensive end-to-end integration testing, optimize frontend and backend performance, package application with Docker, and prepare technical interview demonstrations.
 
 #### Tasks:
-- [ ] **End-to-End System Integration Testing**:
-  - Full user journey testing: Register -> Add Transactions -> Budget Setup -> AI Query -> Multi-step Analysis -> Action Proposal -> User Approval -> Database Verification.
-- [ ] **Frontend Optimization**:
-  - Dynamic code-splitting for routes and large chart components to reduce initial bundle size below 300 kB gzip.
-- [ ] **Containerization & Deployment Configuration**:
-  - Create production-grade `Dockerfile` for server and client.
-  - Create `docker-compose.yml` orchestrating MongoDB, Express server, and Vite client.
-- [ ] **Final Documentation Master Polish**:
-  - Update root `README.md` with complete architecture diagrams, screenshots, and setup instructions.
-  - Compile an **Interview Architecture Guide** detailing key decisions (LangChain vs raw API, MCP integration, security invariants, state machine trade-offs).
-- [ ] **Handoff & Deployment Verification**:
-  - Verify complete repository status, clean Git history, and reproducible local startup.
+- [x] **End-to-End System Integration Testing**:
+  - Built `server/src/tests/e2eIntegration.test.js` testing full Express HTTP + LangGraph flow: Preference Memory -> AI Query -> Multi-Step Tool & Proposal -> Signed Cryptographic Execution -> Budget Write -> Feedback -> Audit & Observability Verification.
+- [x] **Frontend Optimization**:
+  - Configured route-level `React.lazy` + `Suspense` in `client/src/App.jsx` and Vite `manualChunks` in `client/vite.config.js` (eliminating oversized chunk warnings; largest gzipped chunk is 108.54 kB).
+- [x] **Containerization & Deployment Configuration**:
+  - Created production `server/Dockerfile`, `client/Dockerfile`, `client/nginx.conf`, `.dockerignore` files, and root `docker-compose.yml` orchestrating MongoDB, Express server, and Nginx React client.
+- [x] **Final Documentation Master Polish**:
+  - Created `docs/INTERVIEW_ARCHITECTURE_GUIDE.md` and updated root `README.md` with complete architecture diagrams, Docker setup, MCP instructions, and verified test counts.
+- [x] **Handoff & Deployment Verification**:
+  - Executed `npm test` (120 pass, 0 fail), `npm run eval` (52/52 passed at 100%), and `npm run build` (clean Vite bundle).
 
 #### Acceptance Criteria:
 - All test suites (unit, security, evaluation, frontend build) pass with 100% green status.

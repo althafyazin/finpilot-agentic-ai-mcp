@@ -9,6 +9,7 @@ const dashboardService = require('./dashboardService');
 const calendarService = require('./calendarService');
 const driveService = require('./driveService');
 const proposalService = require('./proposalService');
+const { isolateUntrustedText, capToolOutput } = require('../utils/aiGuardrails');
 
 /**
  * AI Tool Definitions for FinanceFlow.
@@ -90,18 +91,18 @@ function createToolsForUser(userId) {
           sortOrder: 'desc',
         });
 
-        return JSON.stringify({
+        return capToolOutput(JSON.stringify({
           period: periodStr,
           category: matchedCategoryName || 'All',
           totalExpenseAmount: result.summary.totalExpenseAmount,
           expenseCount: result.pagination.totalRecords,
           topExpenses: result.expenses.slice(0, 10).map(e => ({
-            title: e.title,
+            title: isolateUntrustedText(e.title),
             amount: e.amount,
             category: e.category?.name || 'Uncategorized',
             date: e.date,
           })),
-        });
+        }));
       } catch (error) {
         return JSON.stringify({ error: error.message });
       }
@@ -138,17 +139,17 @@ function createToolsForUser(userId) {
 
         const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-        return JSON.stringify({
+        return capToolOutput(JSON.stringify({
           period: `${monthNames[targetMonth - 1]} ${targetYear}`,
           totalIncomeAmount: result.summary.totalIncomeAmount,
           incomeCount: result.pagination.totalRecords,
           incomeSources: result.incomes.slice(0, 10).map(i => ({
-            source: i.source,
+            source: isolateUntrustedText(i.source),
             amount: i.amount,
             category: i.category?.name || 'Uncategorized',
             date: i.date,
           })),
-        });
+        }));
       } catch (error) {
         return JSON.stringify({ error: error.message });
       }

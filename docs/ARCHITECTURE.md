@@ -300,3 +300,12 @@ This application enforces a strict **Modular Layered Architecture** (also known 
 4. **Multi-Tenant Ownership Invariant**: Proposals can only be approved by the user who owns them (`req.user._id === proposal.user`). Cross-user approvals (IDOR) are strictly rejected with HTTP 403 Forbidden.
 5. **Replay & Concurrency Prevention**: Once executed or rejected, a proposal cannot be re-executed. Status checks prevent duplicate executions.
 6. **Immutable Audit Trail**: Every proposed, executed, rejected, or failed action generates an immutable `ActionAuditLog` record containing before/after diffs, timestamp, IP address, and client user-agent.
+---
+
+## 7. Security Guardrails, Memory & Observability Layer
+
+- **Untrusted Content Isolation (`server/src/utils/aiGuardrails.js`)**: Transaction descriptions, income sources, and custom notes are wrapped inside `<user_data>...</user_data>` tags with control bytes and pseudo-system delimiters stripped. Tool outputs are capped at 16,000 characters.
+- **Pre-Flight IDOR & Injection Blocking**: Explicit cross-tenant queries are intercepted via `analyzeThreatSignals()` prior to LLM invocation. `userId` remains bound strictly inside JWT-derived tool closures.
+- **Abuse & Cost Controls**: `aiRateLimiter.js` caps AI requests at 20 req/min per user ID and IP (HTTP 429). LLM calls enforce `maxOutputTokens: 2048` and a 15-second `withTimeout()` guard (HTTP 504).
+- **Persistent Financial Memory (`UserPreference.js`)**: User goals, currency, risk tolerance, and sanitized notes are dynamically injected into `SystemMessage` context per request.
+- **Observability & Benchmarking (`observabilityService.js`, `evalRunner.js`)**: Telemetry strips secrets/JWTs via `redactSensitiveData()`, anonymizes user IDs with SHA-256, supports Langfuse HTTP batch ingestion, and is verified continuously by a 52-query golden benchmark suite.

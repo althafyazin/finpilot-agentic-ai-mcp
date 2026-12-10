@@ -4,9 +4,20 @@ const aiApi = {
   /**
    * Send a natural-language message to the AI assistant.
    * @param {String} message - User's question
-   * @returns {Object} { response: string, toolsUsed: string[] }
+   * @returns {Object} { messageId, traceId, response, toolsUsed, stepsTaken, evidence }
    */
   chat: (message) => axiosInstance.post('/ai/chat', { message }),
+
+  /**
+   * Submit thumbs-up / thumbs-down feedback on an assistant response.
+   * @param {Object} payload - { messageId, rating: 'up' | 'down', userPrompt, aiResponse, toolsUsed, comment }
+   */
+  submitFeedback: (payload) => axiosInstance.post('/ai/feedback', payload),
+
+  /**
+   * Fetch feedback summary and history for current user.
+   */
+  getFeedbackHistory: () => axiosInstance.get('/ai/feedback'),
 };
 
 export default aiApi;

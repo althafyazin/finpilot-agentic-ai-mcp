@@ -15,6 +15,9 @@ const config = {
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   googleRedirectUri: process.env.GOOGLE_REDIRECT_URI || 'http://localhost:5173/settings/integrations/google/callback',
+  langfusePublicKey: process.env.LANGFUSE_PUBLIC_KEY || '',
+  langfuseSecretKey: process.env.LANGFUSE_SECRET_KEY || '',
+  langfuseBaseUrl: process.env.LANGFUSE_BASE_URL || 'https://cloud.langfuse.com',
 };
 
 // Fail-fast validation check for essential production configurations

@@ -73,6 +73,26 @@
   - Created `ActionProposalCard.jsx` and updated `AIChat.jsx` with visual before/after diffs, financial impact pills, live countdown timers, and one-click Approve/Reject controls.
   - Created test suite `server/src/tests/aiPhase6Hitl.test.js` verifying token cryptography, tampering detection, TTL bounds, IDOR prevention, replay protection, and graph execution (all 91 server tests passing).
 
+
+- [x] **Phase 16: Agentic AI Integration — Phase 7: Security, Guardrails & Threat Defense** (2026-12-10)
+  - Created `server/src/utils/aiGuardrails.js` isolating untrusted DB transaction text inside `<user_data>` boundaries, stripping pseudo-tag escapes, capping tool output at 16,000 chars, detecting prompt injection / IDOR probes, and enforcing 15s `withTimeout()` (504).
+  - Created `server/src/middlewares/aiRateLimiter.js` enforcing 20 req/min sliding-window quotas per user ID and IP on `/api/v1/ai/*` returning HTTP 429.
+  - Added adversarial test suite `server/src/tests/aiSecurity.test.js`.
+
+- [x] **Phase 17: Agentic AI Integration — Phase 8: Persistent User Memory & Feedback Loop** (2026-12-10)
+  - Built `UserPreference` & `AIFeedback` Mongoose models, services (`preferenceService.js`, `feedbackService.js`), and REST routes (`/api/v1/user/preferences`, `/api/v1/ai/feedback`).
+  - Integrated personalized memory injection into `aiService.js` system prompt context.
+  - Built `PreferencesModal.jsx` and thumbs-up/down feedback controls in `AIChat.jsx`; verified via `server/src/tests/aiPhase8Memory.test.js`.
+
+- [x] **Phase 18: Agentic AI Integration — Phase 9: Evaluation Suite, Benchmarking & Observability** (2026-12-10)
+  - Implemented `observabilityService.js` with sensitive field redaction, anonymized user hashing, local ring buffer, `GET /api/v1/ai/metrics`, and optional Langfuse ingestion.
+  - Curated 52-query `server/src/tests/evals/dataset.json` and deterministic `evalRunner.js` scoring 100% across all four accuracy/refusal KPIs; verified in `server/src/tests/aiPhase9Eval.test.js`.
+
+- [x] **Phase 19: Agentic AI Integration — Phase 10: Production Hardening & Deployment Readiness** (2026-12-10)
+  - Optimized React bundle via `React.lazy` route splitting and Vite `manualChunks` (largest gzipped chunk 108.54 kB).
+  - Containerized application with `server/Dockerfile`, `client/Dockerfile`, `client/nginx.conf`, and root `docker-compose.yml`.
+  - Created `server/src/tests/e2eIntegration.test.js` (120 total server tests passing) and `docs/INTERVIEW_ARCHITECTURE_GUIDE.md`.
+
 ## Completed Milestones Summary
 🎉 **Full-Stack Enterprise Money Management Application with Agentic AI Assistant (FinanceFlow)**
 - Phase 1: Core Express Infrastructure & Health System
@@ -90,3 +110,7 @@
 - Phase 13: Agentic AI Integration Phase 4 (Genuine Model Context Protocol (MCP) Client/Server Architecture)
 - Phase 14: Agentic AI Integration Phase 5 (Useful External Service Integrations: Google Calendar & Google Drive)
 - Phase 15: Agentic AI Integration Phase 6 (Human-in-the-Loop & Controlled Write Actions: Budget & Category Proposals, Cryptographic Tokens, Audit Trail)
+- Phase 16: Agentic AI Integration Phase 7 (Security, Prompt Injection Isolation, IDOR Defense & Rate Limiting)
+- Phase 17: Agentic AI Integration Phase 8 (Persistent User Financial Memory & Feedback Loop)
+- Phase 18: Agentic AI Integration Phase 9 (52-Query Golden Evaluation Benchmark & Langfuse Observability)
+- Phase 19: Agentic AI Integration Phase 10 (E2E Verification, Bundle Optimization, Dockerization & Interview Guide)
